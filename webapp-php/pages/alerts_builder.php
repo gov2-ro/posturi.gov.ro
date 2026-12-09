@@ -172,7 +172,7 @@ if ($frag === ''):
                 <tr data-ab-month="<?= e($m['month']) ?>">
                   <th scope="row"><?= e(ab_month_label($m['month'])) ?><?= $m['partial'] ? ' (în curs)' : '' ?></th>
                   <td class="g2-cell-num"><?= e($fmt($m['n'])) ?></td>
-                  <td class="g2-cell-num"><?= $m['net'] === null ? '–' : e($fmt($m['net'])) . ($m['net_hi'] > $m['net'] ? '–' . e($fmt($m['net_hi'])) : '') . ' lei' ?></td>
+                  <td class="g2-cell-num whitespace-nowrap"><?= $m['net'] === null ? '–' : e($fmt($m['net'])) . ($m['net_hi'] > $m['net'] ? '–' . e($fmt($m['net_hi'])) : '') . ' lei' ?></td>
                   <td class="g2-cell-num"><?= e($fmt($m['figures'])) ?></td>
                 </tr>
 <?php endforeach; ?>

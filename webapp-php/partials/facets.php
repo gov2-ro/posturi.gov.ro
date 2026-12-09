@@ -342,5 +342,5 @@
         <?php if ($active_chips): ?>
           <a href="/posturi/" class="pg-clear mt-2 block py-1 text-center text-xs text-gov hover:underline">✕ Șterge filtrele</a>
         <?php endif; ?>
-        <p class="pg-build-alert mt-3 text-xs leading-snug text-ink-muted">Nu găsești o opțiune? <a href="/alerte/nou/" class="text-gov underline">Construiește o alertă.</a></p>
+        <p class="pg-build-alert mt-3 text-xs leading-snug text-ink-muted">Nu găsești o opțiune? <a href="/alerte/nou/" class="text-gov underline">Construiește o căutare.</a></p>
 </div>

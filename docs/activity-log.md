@@ -2,6 +2,18 @@
 
 ## 2026
 
+### 2026-12-09 — ALERT-BUILDER-UI: the builder in two columns, with rows and the follow block (Sonnet, from the Opus brief)
+
+**Done.**
+- Step 1, refactor of the list. `partials/follow_block.php` (the block `#urmareste`), `partials/chip_links.php` (the chips) and `static/feed-links.js` (`syncFeedLinks()` and the copy buttons; the list calls `PosturiFeedLinks.sync()`). The HTML of `/posturi/` and of a filtered list is the same as before (diffed against the main checkout, whitespace aside). Specs `feeds`, `searches`, `chips`: 34 pass.
+- Step 2, the builder. Sample queries from `HOME_DOMAINS` (`ab_samples()`, `family[]` and `cor[]` as `pages/home.php`; `aria-current` on the sample of the current key). Two columns from `lg` (grid 20rem + rest); below `lg` the order is samples, summary, filters, result. `#ab-result` has `display: contents`, so the summary and the right column swap together and still sit on both sides of the filters. A filter change swaps `#ab-result`; a sample swaps `#ab-main` (form and result, so one state). The server picks the fragment from the id of the HTMX target (`org.htmx.cache-buster`, as the list); the page is `no-store`. `hx-history="false"`: Back refetches the page, so the form agrees with the URL. `ab_active_rows()`, `ab_past()` (30 rows each; the link goes to our page when the id is in `job_postings` or `archived_postings` of the live database, else to the source with `rel="noopener"`). The follow block in the builder is rendered by the server (key and feed URLs from the filters); `static/alert-builder.js` only prepares the copy buttons, the bookmark and the label of the email form. Links from other pages read "Construiește o căutare".
+
+**Measured.** Local data (full export of 2026-11-23, history of 2026-11-23), `php -S`, best of 3: no filter 168 KB, 0.11 s; `judet[]=cluj` 201 KB, 0.17 s; `remote=1` 179 KB, 0.18 s; sample IT 195 KB, 0.11 s; sample "meseriași" (`family=tehnic`, `cor=7`) 203 KB, 0.17 s. Version 1: about 160 KB, 0.16 s. A filter change sends a fragment: 39 KB, 0.04 s (`judet[]=cluj`). All under the limit of 250 KB. The datalists of 600 values are not the main part (no filter: 168 KB).
+
+**Hard.** A selected value that the data lacks (IT in the test fixture) is still offered, because the form adds the chosen values; a test that looks for the option of a sample must not assume it. In the empty state there is no follow block, because `al_parse_key()` refuses an empty key.
+
+**Decided.** (1) The follow block of the builder takes its hrefs from the server and not from the address bar (`sync({ hrefs: false })`): the query string of the builder may hold parameters that are not filters. Cost: the list uses the address bar, the builder the server; both give the same hrefs for a normal URL. (2) A past row that the live database holds as open is dropped (it is in "Active acum"); the count "N anunțuri închise" counts the history only. (3) With JavaScript the left column is not swapped on a filter change (the form keeps its open groups and the focus); only a sample swaps it. (4) The email form is hidden and a note shows when `al_enabled()` is false.
+
 ### 2026-12-09 — ALERT-BUILDER built: the builder, history.sqlite and the toggle (Sonnet, from the Opus brief and its addendum)
 
 **Done.**

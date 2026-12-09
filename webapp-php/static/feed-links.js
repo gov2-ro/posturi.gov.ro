@@ -13,13 +13,22 @@
    * Atom and iCal hrefs keep the query string of the last full page load, and subscribing after narrowing the
    * filters hands the reader a feed of the old search, silently. `page`, `sort` and `title` are dropped for the
    * same reason feed_url() drops them on the server.
+   *
+   * sync({ hrefs: false }) leaves the hrefs as the server rendered them (the alert builder, whose block is re-rendered
+   * with each result and whose filters are not the whole query string) and only prepares the copy buttons.
    */
-  function sync() {
+  function sync(opts) {
+    var hrefs = !(opts && opts.hrefs === false);
     // Looked up on every call: a history restore replaces the body, and a NodeList kept from init would
     // point at detached links.
     var feedLinks  = document.querySelectorAll('[data-feed]');
     var gcalLink   = document.querySelector('[data-gcal]');
     var webcalLink = document.querySelector('[data-webcal]');
+    if (hrefs) syncHrefs(feedLinks, gcalLink, webcalLink);
+    syncCopy();
+  }
+
+  function syncHrefs(feedLinks, gcalLink, webcalLink) {
     var params = new URLSearchParams(location.search);
     params.delete('page');
     params.delete('sort');
@@ -40,7 +49,9 @@
         'https://calendar.google.com/calendar/u/0/r/settings/addbyurl?url=' + encodeURIComponent(icsAbs));
     }
     if (webcalLink) webcalLink.setAttribute('href', icsAbs.replace(/^https?:/, 'webcal:'));
+  }
 
+  function syncCopy() {
     // Copy buttons need script (the clipboard), so they ship hidden. A copied address is stale once the
     // filters move: clear the notice and the manual fallback rather than leave an old URL on screen.
     document.querySelectorAll('[data-copy]').forEach(function (b) { b.hidden = false; });

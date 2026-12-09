@@ -95,7 +95,7 @@ require __DIR__ . '/../inc/header.php';
       <h2 id="alerts-block-title" class="font-display text-base font-semibold italic text-ink">Alerte pe email</h2>
       <p class="mt-1 text-sm text-ink-muted">Primești pe email posturile noi dintr-o căutare salvată sau de la un angajator urmărit, o dată la 3 zile.</p>
       <a href="/alerte/" class="inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline">Gestionează alertele</a>
-      <a href="/alerte/nou/" class="ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline" data-ab-link>Construiește o alertă</a>
+      <a href="/alerte/nou/" class="ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline" data-ab-link>Construiește o căutare</a>
     </section>
 
     <?php /* UX-15: the „Căutări salvate” section. static/searches.js fills it from `posturi.searches.v1`. */ ?>

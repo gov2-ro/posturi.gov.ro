@@ -48,6 +48,21 @@ foreach ($plan as $month => [$n, $gross]) {
         $h->exec('INSERT INTO job_postings (' . implode(', ', $cols) . ') SELECT ' . $sel . ' FROM job_postings WHERE id = 1001');
     }
 }
+// ALERT-BUILDER-UI: a closed posting whose id the live database holds in archived_postings (9001); 35 closed postings
+// of the regime `bulk_b` (only in the history, for the limit of 30 past rows); 35 open postings of the regime `bulk_a`
+// (only in the live database, for the limit of 30 active rows).
+$clone = function (PDO $db, int $id, array $over) use ($cols): void {
+    $over += ['id' => $id, 'url' => "'https://example.test/c$id'", 'application_status' => "'closed'", 'project_hire' => 0,
+              'sal_min' => 4000, 'sal_max' => 4000, 'inf_salary_min' => 'NULL', 'pay_min' => 'NULL'];
+    $sel = implode(', ', array_map(fn($c) => $over[$c] ?? $c, $cols));
+    $db->exec('INSERT INTO job_postings (' . implode(', ', $cols) . ') SELECT ' . $sel . ' FROM job_postings WHERE id = 1001');
+};
+$clone($h, 9001, ['job_regime' => "'politie'", 'published_at' => "'2026-09-05'"]);
+for ($i = 0; $i < 35; $i++) $clone($h, 95000 + $i, ['job_regime' => "'bulk_b'", 'published_at' => "'2026-08-" . sprintf('%02d', 1 + $i % 28) . "'"]);
+$m = new PDO('sqlite:' . $main);
+$m->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+for ($i = 0; $i < 35; $i++) $clone($m, 96000 + $i, ['job_regime' => "'bulk_a'", 'application_status' => "'confirmed_open'", 'published_at' => "'2026-09-" . sprintf('%02d', 1 + $i % 28) . "'"]);
+$m = null;
 $h->exec("UPDATE build_meta SET built_at = '2026-10-03T05:00:00+00:00' WHERE id = 1");
 $h = null;
 putenv('POSTURI_DB=' . $main);
@@ -148,7 +163,9 @@ run_suite('/alerte/nou/: the empty form shows every group, and the options that 
     [$status, $body, $headers] = http_page($base, '/alerte/nou/');
     assert_same(200, $status, 'status');
     assert_contains('no-store', $headers['cache-control'] ?? '', 'not cached');
-    assert_not_contains('data-ab-result', $body, 'no result before a submit');
+    assert_not_contains('data-ab-follow', $body, 'no follow block before a search: a subscription needs a key');
+    assert_not_contains('data-follow-email', $body, 'no email form before a search');
+    assert_contains('Alege un filtru sau un exemplu de mai sus.', $body, 'the empty state');
     $x = xp($body);
     foreach (ab_groups() as $g) {
         $sel = $g['kind'] === 'switch' ? '//input[@name="' . $g['param'] . '"]' : ($g['kind'] === 'computer' ? '//select[@name="computer"]'
@@ -178,20 +195,90 @@ run_suite('/alerte/nou/?regime[]=militara: 0 active matches, a history, the key 
     assert_same('5', trim($row->item(0)->textContent), 'July postings');
     assert_true($x->query('//svg[@data-ab-chart]')->length === 1, '12 postings: a chart');
     assert_same(0, $x->query('//*[@data-ab-rare]')->length, 'not rare');
-    $href = $x->query('//a[@data-ab-subscribe-link]')->item(0)?->getAttribute('href') ?? '';
-    parse_str((string)parse_url($href, PHP_URL_QUERY), $q);
-    assert_same(search_key(['regime' => ['militara']]), $q['cheie'] ?? null, 'the key of the button is search_key() of the filters');
-    assert_same('/alerte/abonare/', parse_url($href, PHP_URL_PATH), 'the button opens the subscribe form');
-    assert_true(al_parse_key($q['cheie'] ?? '', true) !== null, 'the subscribe form takes the key');
-    assert_true($x->query('//input[@name="regime[]" and @value="militara" and @checked]')->length === 1, 'the form keeps the choice');
-    // The subscribe page accepts the key from the button.
-    [$s2, $sub] = http_page($base, $href);
+    $form = $x->query('//form[@data-follow-email]')->item(0);
+    assert_true($form !== null && !$form->hasAttribute('hidden'), 'the email form of the follow block is open');
+    $cheie = $x->query('//form[@data-follow-email]//input[@name="cheie"]')->item(0)?->getAttribute('value');
+    assert_same(search_key(['regime' => ['militara']]), $cheie, 'the key of the email form is search_key() of the filters');
+    assert_same('/alerte/abonare/', $form->getAttribute('action'), 'the form posts to the subscribe page');
+    assert_true(al_parse_key((string)$cheie, true) !== null, 'the subscribe form takes the key');
+    assert_true($x->query('//*[@data-search-toggle]')->length === 1, 'the bookmark button of the list');
+    assert_true($x->query('//a[@data-feed="posturi.rss"]')->length === 1 && $x->query('//a[@data-gcal]')->length === 1 && $x->query('//a[@data-webcal]')->length === 1, 'feeds and calendar');
+    [$s2, $sub] = http_page($base, '/alerte/abonare/?cheie=' . rawurlencode((string)$cheie));
     assert_same(200, $s2, 'the subscribe form opens with the key');
-    assert_contains('Alertă pe email', $sub, 'subscribe form');
     assert_not_contains('Căutarea nu este validă', $sub, 'valid key');
+    assert_true($x->query('//input[@name="regime[]" and @value="militara" and @checked]')->length === 1, 'the form keeps the choice');
     // The link to the list is the same key.
-    $list_href = $x->query('//*[@data-ab-active]//a')->item(0)->getAttribute('href');
-    assert_same('/?' . search_key(['regime' => ['militara']]), $list_href, 'list link');
+    $list_href = $x->query('//a[@data-ab-list-link]')->item(0)?->getAttribute('href');
+    assert_same(null, $list_href, '0 active matches: no list link');
+});
+
+run_suite('the sample queries carry the parameters of the domains of the landing page', function () use ($base) {
+    $samples = ab_samples('');
+    assert_same(count(HOME_DOMAINS), count($samples), 'one sample for each domain');
+    $by = array_column($samples, null, 'key');
+    assert_same('/alerte/nou/?family%5B%5D=IT', $by['it']['href'], 'IT: family only');
+    assert_same('/alerte/nou/?cor%5B%5D=7&family%5B%5D=tehnic', $by['meseriasi']['href'], 'tehnic split by the COR group 7');
+    foreach (HOME_DOMAINS as $d) {
+        $expect = ['family' => [$d['family']]] + (isset($d['cor']) ? ['cor' => $d['cor']] : []);
+        assert_same($expect, $by[$d['key']]['params'], $d['key'] . ': the parameters of pages/home.php');
+        assert_true(al_parse_key(search_key($expect), true) !== null, $d['key'] . ': the key is valid for an alert');
+    }
+    $cur = array_column(ab_samples(search_key(['family' => ['IT']])), 'current', 'key');
+    assert_same(['it'], array_keys(array_filter($cur)), 'only the sample of the current key is current');
+    [, $body] = http_page($base, '/alerte/nou/?family%5B%5D=IT');
+    $x = xp($body);
+    assert_same(1, $x->query('//a[@data-ab-sample and @aria-current="true"]')->length, 'one marked sample');
+    assert_same('it', $x->query('//a[@data-ab-sample and @aria-current="true"]')->item(0)->getAttribute('data-ab-sample'), 'it is IT');
+    assert_same(1, $x->query('//a[@data-ab-sample="sanatate"]')->length, 'a link for Sănătate');
+    // A fragment for HTMX: the id of the target selects it.
+    [, $frag] = http_page($base, '/alerte/nou/?family%5B%5D=IT&org.htmx.cache-buster=ab-result');
+    assert_not_contains('<html', $frag, 'the fragment has no page');
+    assert_not_contains('data-ab-form', $frag, 'the right column does not carry the form');
+    assert_contains('id="ab-result"', $frag, 'the right column');
+    [, $main_frag] = http_page($base, '/alerte/nou/?family%5B%5D=IT&org.htmx.cache-buster=ab-main');
+    assert_contains('data-ab-form', $main_frag, 'a sample swaps the form too');
+    assert_not_contains('<html', $main_frag, 'the region has no page');
+});
+
+run_suite('the rows: at most 30 active and 30 past, a link to our page or to the source, no follow block without a key', function () use ($base) {
+    $f = ['regime' => ['bulk_a']];
+    assert_same(35, ab_active_count($f), '35 open postings match');
+    assert_same(30, count(ab_active_rows($f)), 'at most 30 active rows');
+    $past = ab_past(['regime' => ['bulk_b']]);
+    assert_same(35, $past['total'], '35 past postings match');
+    assert_same(30, count($past['rows']), 'at most 30 past rows');
+    $dates = array_column($past['rows'], 'published_at');
+    $sorted = $dates;
+    rsort($sorted);
+    assert_same($sorted, $dates, 'newest first');
+    // 9001 is in archived_postings of the live database: our page. The others are not: the source.
+    $one = ab_past(['regime' => ['politie']]);
+    assert_same(1, count($one['rows']), 'one past row');
+    assert_same(true, $one['rows'][0]['ours'], 'the id is in archived_postings');
+    assert_same(job_url($one['rows'][0]), $one['rows'][0]['href'], 'the link is our page');
+    $mil = ab_past(['regime' => ['militara']]);
+    assert_same(false, $mil['rows'][0]['ours'], 'the id is not on our site');
+    assert_same('https://example.test/h' . $mil['rows'][0]['id'], $mil['rows'][0]['href'], 'the link is the source URL');
+    $st = array_column(ab_past([])['rows'], 'application_status');
+    assert_same([], array_values(array_intersect($st, ['confirmed_open', 'unconfirmed', 'unknown'])), 'closed only');
+
+    [, $body] = http_page($base, '/alerte/nou/?regime%5B%5D=bulk_a');
+    $x = xp($body);
+    assert_same(30, $x->query('//ul[@data-ab-rows="active"]/li')->length, 'the page shows 30 active rows');
+    assert_contains('Vezi toate cele 35 în listă', $x->query('//a[@data-ab-list-link]')->item(0)->textContent, 'the link to the list');
+    assert_same('/?regime%5B%5D=bulk_a', $x->query('//a[@data-ab-list-link]')->item(0)->getAttribute('href'), 'the list link has the same filters');
+    [, $body] = http_page($base, '/alerte/nou/?regime%5B%5D=bulk_b');
+    $x = xp($body);
+    assert_same(30, $x->query('//ul[@data-ab-rows="past"]/li')->length, 'the page shows 30 past rows');
+    assert_contains('35 anunțuri închise din mai 2026', $x->query('//*[@data-ab-past-total]')->item(0)->textContent, 'the count of past postings');
+    assert_same(30, $x->query('//ul[@data-ab-rows="past"]//a[@rel="noopener"]')->length, 'a source link has rel=noopener');
+    assert_contains('la sursă (poate să nu mai existe)', $body, 'the source link is marked');
+    [, $body] = http_page($base, '/alerte/nou/?regime%5B%5D=politie');
+    $x = xp($body);
+    assert_same(0, $x->query('//ul[@data-ab-rows="past"]//a[@rel="noopener"]')->length, 'our page: no external link');
+    assert_same(1, $x->query('//ul[@data-ab-rows="past"]//a[starts-with(@href,"/job/9001-")]')->length, 'the link to our page');
+    [, $body] = http_page($base, '/alerte/nou/?page=2');
+    assert_not_contains('data-ab-follow', $body, 'a request with no filter: no follow block');
 });
 
 run_suite('/alerte/nou/: fewer than 10 postings in the history says "rar" and draws no chart', function () use ($base) {
@@ -200,7 +287,7 @@ run_suite('/alerte/nou/: fewer than 10 postings in the history says "rar" and dr
     assert_same('rar: 2 anunțuri din mai 2026', trim($x->query('//*[@data-ab-rare]')->item(0)->textContent), 'the sentence');
     assert_same(0, $x->query('//svg[@data-ab-chart]')->length, 'no chart');
     [, $q] = http_page($base, '/alerte/nou/?regime%5B%5D=militara&q=spital');
-    assert_contains('nu folosește cuvintele căutate', $q, 'q note');
+    assert_contains('nu folosesc cuvintele căutate', $q, 'q note');
 });
 
 run_suite('/alerte/nou/: bad input', function () use ($base) {
@@ -254,7 +341,7 @@ run_suite('the builder with no history file: the count of active postings, a mes
     assert_true($x->query('//*[@data-ab-history-missing]')->length === 1, 'says that the history is not available');
     assert_true(str_contains(trim($x->query('//*[@data-ab-active]')->item(0)->textContent), 'active'), 'the active count shows');
     assert_same(0, $x->query('//svg[@data-ab-chart]')->length, 'no chart');
-    assert_true($x->query('//a[@data-ab-subscribe-link]')->length === 1, 'the subscribe button stays');
+    assert_true($x->query('//form[@data-follow-email]')->length === 1, 'the follow block stays');
     [$s2] = http_page($srv['base'], '/alerte/nou/');
     assert_same(200, $s2, 'the empty form opens');
 });

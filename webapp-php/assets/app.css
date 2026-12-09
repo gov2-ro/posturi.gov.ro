@@ -203,6 +203,9 @@
   /* htmx loading indicator */
   #results { transition: opacity 160ms ease; }
   #results.htmx-request { opacity: 0.65; }
+  /* ALERT-BUILDER-UI: the right column of /alerte/nou/ dims while a request is on its way. */
+  #ab-rest { transition: opacity 160ms ease; }
+  #ab-rest.htmx-request { opacity: 0.65; }
 
   /* 261016: no boxes. Rows are separated by a hairline and whitespace, and the
      whole row is the link: .pg-link's ::after covers the row (li is relative),

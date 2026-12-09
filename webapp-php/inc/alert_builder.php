@@ -19,6 +19,8 @@ const AB_HISTORY_FROM = '2026-05';
 const AB_RARE_BELOW = 10;
 /** A salary median rests on this many figures or more; below it the page says so. */
 const AB_SALARY_MIN_FIGURES = 5;
+/** The most rows of the lists "Active acum" and "Anunțuri închise" (ALERT-BUILDER-UI). */
+const AB_ROWS = 30;
 
 /**
  * The upper end of the pay figure that SALARY_EXPR gives the lower end of, from the same source: the range of
@@ -199,8 +201,13 @@ function ab_months(string $today): array {
     return $out;
 }
 
-/** The postings that match the filters today, on the live database (the same count as the list). */
-function ab_active_count(array $params): int {
+/**
+ * The FROM/WHERE parts of the active postings that match the filters, on the live database: the same
+ * rule as the list (build_filters() under the default status, the text search through the FTS table).
+ *
+ * @return array{join:string, where:string, binds:list<mixed>}
+ */
+function ab_active_parts(array $params): array {
     $f = build_filters($params);
     $w = $f['where'];
     $b = $f['binds'];
@@ -210,9 +217,95 @@ function ab_active_count(array $params): int {
         $w[] = 'job_postings_fts MATCH ?';
         $b[] = $m;
     }
-    $st = db()->prepare('SELECT COUNT(*) FROM job_postings j ' . $join . ($w ? ' WHERE ' . implode(' AND ', $w) : ''));
-    $st->execute($b);
+    return ['join' => $join, 'where' => $w ? ' WHERE ' . implode(' AND ', $w) : '', 'binds' => $b];
+}
+
+/** The postings that match the filters today, on the live database (the same count as the list). */
+function ab_active_count(array $params): int {
+    $a = ab_active_parts($params);
+    $st = db()->prepare('SELECT COUNT(*) FROM job_postings j ' . $a['join'] . $a['where']);
+    $st->execute($a['binds']);
     return (int)$st->fetchColumn();
+}
+
+/** The newest active postings that match the filters, at most AB_ROWS (rows of job_postings). */
+function ab_active_rows(array $params): array {
+    $a = ab_active_parts($params);
+    $st = db()->prepare('SELECT j.* FROM job_postings j ' . $a['join'] . $a['where'] . ' ORDER BY j.published_at DESC, j.id DESC LIMIT ' . AB_ROWS);
+    $st->execute($a['binds']);
+    return $st->fetchAll();
+}
+
+/**
+ * The past postings that match the filters: the closed ones of the history file, newest first, at most
+ * AB_ROWS, from AB_HISTORY_FROM. The text search `q` does not apply (the history has no FTS). Each row has `href`
+ * (our page when the live database holds the id in job_postings or archived_postings, else the source URL
+ * on posturi.gov.ro) and `ours`. A row that the live database holds as open is dropped: it is in "Active acum".
+ *
+ * @return array{available:bool, rows:list<array<string,mixed>>, total:int}
+ */
+function ab_past(array $params): array {
+    $none = ['available' => false, 'rows' => [], 'total' => 0];
+    $h = history_db();
+    if (!$h) return $none;
+    $p = array_diff_key($params, array_flip(['q', 'page', 'sort', 'title', 'status']));
+    $p['status'] = 'all';
+    try {
+        $f = build_filters($p);
+        $w = $f['where'];
+        $w[] = 'j.published_at >= ?';
+        $w[] = 'j.application_status NOT IN (' . OPEN_STATUS_SQL . ')';
+        $binds = array_merge($f['binds'], [AB_HISTORY_FROM . '-01']);
+        $st = $h->prepare('SELECT COUNT(*) FROM job_postings j WHERE ' . implode(' AND ', $w));
+        $st->execute($binds);
+        $total = (int)$st->fetchColumn();
+        $st = $h->prepare('SELECT j.* FROM job_postings j WHERE ' . implode(' AND ', $w) . ' ORDER BY j.published_at DESC, j.id DESC LIMIT ' . AB_ROWS);
+        $st->execute($binds);
+        $rows = $st->fetchAll();
+    } catch (Throwable $e) {
+        return $none;
+    }
+    // One query on the live database for the 30 ids: the page of the posting, and whether it is open there.
+    $ids = array_map(fn($r) => (int)$r['id'], $rows);
+    $live = [];
+    $archived = [];
+    if ($ids) {
+        try {
+            $in = implode(',', $ids);
+            foreach (db()->query("SELECT id, application_status AS s FROM job_postings WHERE id IN ($in)") as $r) $live[(int)$r['id']] = (string)$r['s'];
+            foreach (db()->query("SELECT id FROM archived_postings WHERE id IN ($in)") as $r) $archived[(int)$r['id']] = true;
+        } catch (Throwable $e) {
+            // A live database without archived_postings: the source link.
+        }
+    }
+    $out = [];
+    foreach ($rows as $r) {
+        $id = (int)$r['id'];
+        if (isset($live[$id]) && in_array($live[$id], ['confirmed_open', 'unconfirmed', 'unknown'], true)) continue;
+        $ours = isset($live[$id]) || isset($archived[$id]);
+        $r['ours'] = $ours;
+        $r['href'] = $ours ? job_url($r) : (string)($r['url'] ?? '');
+        $out[] = $r;
+    }
+    return ['available' => true, 'rows' => $out, 'total' => $total];
+}
+
+/**
+ * The sample queries: the professional domains of the landing page (HOME_DOMAINS), each as a link to the
+ * builder with the parameters that pages/home.php builds (`family[]`, plus `cor[]` for the split of "tehnic").
+ * `current` is true when $key is the search key of that domain.
+ *
+ * @return list<array{key:string,label:string,icon:string,params:array,href:string,current:bool}>
+ */
+function ab_samples(string $key): array {
+    $out = [];
+    foreach (HOME_DOMAINS as $d) {
+        $params = ['family' => [$d['family']]] + (isset($d['cor']) ? ['cor' => $d['cor']] : []);
+        $k = search_key($params);
+        $out[] = ['key' => $d['key'], 'label' => $d['label'], 'icon' => $d['icon'], 'params' => $params,
+                  'href' => '/alerte/nou/?' . $k, 'current' => $key !== '' && $k === $key];
+    }
+    return $out;
 }
 
 /**

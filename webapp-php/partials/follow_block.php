@@ -8,9 +8,11 @@
  *   has no close button, and has the bookmark button "Salvează căutarea". It is inside the swapped region,
  *   so the server renders its hrefs and its search key; $follow_params are the filters of the alert.
  *
- * In (optional): $follow_here bool, $follow_params array (the filters; feed URLs come from them, not from $_GET).
+ * In (optional): $follow_here bool, $follow_params array (the filters; feed URLs come from them, not from $_GET),
+ * $follow_email bool (false hides the email form: the alerts are off).
  */
 $follow_here = $follow_here ?? false;
+$follow_email = $follow_email ?? true;
 $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for($f, $follow_params) : 'feed_url';
 ?>
 <?php /* UX-04-FEEDS, 261116: the one subscription block. Outside #filter-form
@@ -25,7 +27,7 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
      part of these URLs. */
      $ics_abs = site_origin() . $fb_feed('posturi.ics');
      require_once __DIR__ . '/../inc/alerts_view.php'; ?>
-  <section id="urmareste" aria-labelledby="urmareste-title" class="follow-block">
+  <section id="urmareste" aria-labelledby="urmareste-title" class="follow-block<?= $follow_here ? ' mt-0' : '' ?>">
     <div class="flex items-start justify-between gap-3">
       <h2 id="urmareste-title" class="text-base font-semibold text-ink"><?= $follow_here ? 'Urmărește căutarea' : 'Urmărește anunțurile noi' ?></h2>
 <?php if (!$follow_here): ?>
@@ -76,6 +78,7 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
            class="inline-flex items-center gap-1.5 py-1 text-gov hover:underline"><svg class="sub-ico" aria-hidden="true"><use href="#i-calendar-add"/></svg>Abonare (Apple / Outlook)</a>
       </div>
 
+<?php if ($follow_email): ?>
       <?php /* UX-14 email alert, straight from the search: the same POST as
          /alerte/abonare/ (which answers it), so the search does not have to be
          saved first. A subscription needs a search key, so this part shows only
@@ -98,6 +101,8 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
         </div>
         <?= al_consent_html() ?>
       </form>
+
+<?php endif; ?>
 
       <ul id="feed-limits" class="mt-3 list-disc space-y-1 pl-4 leading-snug">
         <li>RSS/Atom: cele mai noi <?= FEED_ITEM_LIMIT ?> de anunțuri care corespund filtrelor. Calendar: primele <?= FEED_CAL_LIMIT ?> cu dată disponibilă, în ordinea termenului.</li>

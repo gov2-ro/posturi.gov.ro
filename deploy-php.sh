@@ -5,7 +5,7 @@
 #   ./deploy-php.sh [user@host] [remote_path] [flags]
 #
 #   --code-only   push the PHP tree, never the database. Manual releases from the Mac.
-#   --data-only   push only posturi.sqlite. What the cron on the VPS runs.
+#   --data-only   push only posturi.sqlite (and history.sqlite, when the file exists). What the cron on the VPS runs.
 #   --no-export   deploy the posturi.sqlite that is already there, don't rebuild it.
 #   --dry-run     show what rsync would move, change nothing.
 #   --allow-no-anomalies  deploy a database without the anomaly_signals and
@@ -25,6 +25,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DB_FILE="$SCRIPT_DIR/webapp-php/posturi.sqlite"
+# ALERT-BUILDER: the history file of /alerte/nou/. Built by export-to-sqlite.py --history,
+# once a day (ops/run-pipeline.sh). Shipped with the data, never with the code.
+HISTORY_FILE="$SCRIPT_DIR/webapp-php/history.sqlite"
 
 # Prefer the project venv (same convention as pipeline.py's VENV_PYTHON) so this
 # runs correctly from a plain shell, not just one with the venv activated.
@@ -284,6 +287,7 @@ if [[ $deploy_code -eq 1 ]]; then
         --exclude='router.php' \
         --exclude='tests/' \
         --exclude='*.sqlite' \
+        --exclude='/history.sqlite*' \
         --exclude='*.sqlite-wal' \
         --exclude='*.sqlite-shm' \
         "${alerts_excludes[@]}" \
@@ -304,6 +308,16 @@ if [[ $deploy_data -eq 1 ]]; then
     rsync "${rsync_common[@]}" \
         "$DB_FILE" \
         "${DEPLOY_HOST}:${DEPLOY_PATH}/posturi.sqlite"
+    # ALERT-BUILDER: the history file goes the same way (temp file, then rename). A failed
+    # upload warns and does not fail the deploy: the builder shows "istoric indisponibil" without it.
+    if [[ -f "$HISTORY_FILE" ]]; then
+        echo "==> Deploying history.sqlite"
+        if [[ $dry_run -eq 0 ]]; then
+            ssh "$DEPLOY_HOST" "rm -f ${DEPLOY_PATH}/history.sqlite-wal ${DEPLOY_PATH}/history.sqlite-shm" || true
+        fi
+        rsync "${rsync_common[@]}" "$HISTORY_FILE" "${DEPLOY_HOST}:${DEPLOY_PATH}/history.sqlite" \
+            || echo "    ⚠ history.sqlite upload failed — the alert builder keeps the previous history"
+    fi
 fi
 
 # ---------------------------------------------------------------------------

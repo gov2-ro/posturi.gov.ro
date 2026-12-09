@@ -6,6 +6,7 @@ Usage:
     python export-to-sqlite.py --active-only      # active postings only (for deployment)
     DATABASE_URL=postgres://... python export-to-sqlite.py --active-only
     python export-to-sqlite.py --out /path/to/posturi.sqlite
+    python export-to-sqlite.py --history          # every posting, filter tables only → webapp-php/history.sqlite
     python export-to-sqlite.py --active-only --min-rows 500   # tighter floor for cron
 
 The file is built as <out>.tmp and only replaces <out> once it opens, passes
@@ -35,6 +36,11 @@ Output: posturi.sqlite with tables:
   salary_title, salary_ins_context — the same page: the job titles of postings that have a law
                     estimate (a shortcut into the grid) and the INS earnings line (SALARY-INS-LINE)
   build_meta      — one row: when this file was built, from which commit and host
+
+--history writes a second file, history.sqlite (ALERT-BUILDER): the same job_postings schema,
+every posting (expired ones too), and only the tables that build_filters() reads (judete,
+employers, job_postings, posting_roles, build_meta). The alert builder (/alerte/nou/) counts
+postings per month on it. It is the full export, stripped.
 """
 
 import argparse
@@ -2088,6 +2094,36 @@ def _insert_evidence(con: sqlite3.Connection, batch: list):
     )
 
 
+#: ALERT-BUILDER: the tables of history.sqlite. build_filters() and the role facets read nothing else.
+#: (sqlite_stat1 is the planner's statistics; SQLite owns it.)
+HISTORY_TABLES = ("judete", "employers", "job_postings", "posting_roles", "build_meta")
+
+
+def strip_for_history(path: str) -> int:
+    """Drop every table that the history file does not need, then VACUUM.
+
+    job_postings_fts goes first: it is a virtual table, and its shadow tables go with it.
+    Dropping a shadow table by hand corrupts the file (and the sqlite3 shell may lack FTS5,
+    so this runs in Python).
+    """
+    con = sqlite3.connect(path)
+    try:
+        con.execute("DROP TABLE IF EXISTS job_postings_fts")
+        for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+            if name not in HISTORY_TABLES and not name.startswith("sqlite_"):
+                con.execute(f'DROP TABLE "{name}"')
+        con.commit()
+        con.execute("VACUUM")
+        con.commit()
+        integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
+        rows = con.execute("SELECT COUNT(*) FROM job_postings").fetchone()[0]
+    finally:
+        con.close()
+    if integrity != "ok":
+        raise SystemExit(f"ERROR: integrity_check on the stripped history file returned {integrity!r}")
+    return rows
+
+
 def previous_build(path: str) -> dict | None:
     """Read job_postings count + active_only out of an existing export.
 
@@ -2225,7 +2261,12 @@ def verify(path: str, *, min_rows: int, previous: dict | None, active_only: bool
 
 def main():
     ap = argparse.ArgumentParser(description="Export PostgreSQL → posturi.sqlite")
-    ap.add_argument("--out", default="webapp-php/posturi.sqlite", help="Output SQLite file path")
+    ap.add_argument("--out", default=None,
+                    help="Output SQLite file path (default: webapp-php/posturi.sqlite, "
+                         "or webapp-php/history.sqlite with --history)")
+    ap.add_argument("--history", action="store_true",
+                    help="Build the history file for the alert builder: every posting, and only the "
+                         "tables that the filters read. Same schema as posturi.sqlite. Ignores --active-only.")
     ap.add_argument("--active-only", action="store_true",
                     help="Only export postings with expires_at >= today")
     ap.add_argument("--min-rows", type=int, default=100, metavar="N",
@@ -2236,6 +2277,10 @@ def main():
                     help="Promote even if the row-count floors would refuse. "
                          "Integrity check still applies.")
     args = ap.parse_args()
+    if args.history:
+        args.active_only = False
+    if args.out is None:
+        args.out = "webapp-php/history.sqlite" if args.history else "webapp-php/posturi.sqlite"
 
     out_path = args.out
     # Build beside the target, never onto it: create_schema() DROPs every table, so
@@ -2283,6 +2328,10 @@ def main():
     except SystemExit:
         os.remove(tmp_path)     # a rejected build is 50 MB of nothing
         raise
+
+    if args.history:
+        # After verify(): it reads the FTS index, which the strip drops.
+        rows = strip_for_history(tmp_path)
 
     os.replace(tmp_path, out_path)
     # A -wal/-shm pair from a WAL-era build describes the file we just replaced.

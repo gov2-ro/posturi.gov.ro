@@ -198,6 +198,30 @@ if [ "$check_status" -ne 0 ]; then
     exit 65
 fi
 
+# ALERT-BUILDER: the history file of the alert builder (/alerte/nou/): every posting, only the
+# filter tables, built once a day. It is the full export, so it takes about two minutes. The
+# evening slot (17:00 or later, Bucharest time) builds it; HISTORY_BUILD=1 forces it, 0 skips it.
+# A failure only warns: the site keeps the previous history.sqlite (the export renames
+# atomically), and the main deploy below goes on. deploy-php.sh ships the file with the data.
+history_mode="${HISTORY_BUILD:-auto}"
+if [ "$history_mode" = "auto" ]; then
+    if [ "$(( 10#$(TZ=Europe/Bucharest date +%H) ))" -ge 17 ]; then history_mode=1; else history_mode=0; fi
+fi
+if [ "$history_mode" = "1" ]; then
+    history_start=$SECONDS
+    history_status=0
+    "$PYTHON" export-to-sqlite.py --history || history_status=$?
+    history_secs=$(( SECONDS - history_start ))
+    if [ "$history_status" -ne 0 ]; then
+        echo "WARNING: the history build failed (exit ${history_status}) after ${history_secs} s —"
+        echo "         continuing; the site keeps the previous history.sqlite."
+    elif [ "$history_secs" -gt 600 ]; then
+        echo "WARNING: the history build took ${history_secs} s (over 600 s). It did not block the deploy."
+    else
+        echo "history build: ${history_secs} s"
+    fi
+fi
+
 # --no-export: pipeline.py's export-sqlite step already built the file, floors and all.
 # A failed survey leaves the export without anomaly tables; deploy-php.sh refuses that
 # unless it is told the gap is known.

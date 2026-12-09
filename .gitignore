@@ -58,6 +58,7 @@ webapp/db.sqlite3.superpowers/
 # PHP webapp export
 posturi.sqlite
 webapp-php/posturi.sqlite
+webapp-php/history.sqlite
 # SQLite WAL/shared-memory sidecars
 *.sqlite-wal
 *.sqlite-shm

@@ -35,6 +35,39 @@ function db(): PDO {
 }
 
 /**
+ * ALERT-BUILDER: the read-only connection to history.sqlite, or null.
+ *
+ * The file has every posting (expired ones too) with the job_postings schema of posturi.sqlite,
+ * and no long texts and no FTS (export-to-sqlite.py --history). The alert builder counts
+ * postings per month on it with the same build_filters() as the list. A missing or unreadable
+ * file is not an error: the caller says that the history is not available. POSTURI_HISTORY_DB
+ * lets a test point at another file.
+ */
+function history_db(): ?PDO {
+    static $pdo = false;           // false = not tried yet, null = tried, not available
+    if ($pdo === false) {
+        $pdo = null;
+        $path = getenv('POSTURI_HISTORY_DB') ?: __DIR__ . '/history.sqlite';
+        if (is_file($path) && filesize($path) > 0) {
+            try {
+                $opts = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
+                $c = method_exists('PDO', 'connect') ? PDO::connect('sqlite:' . $path, null, null, $opts)
+                                                     : new PDO('sqlite:' . $path, null, null, $opts);
+                register_sql_functions($c);
+                $c->exec("PRAGMA cache_size=-8000; PRAGMA temp_store=MEMORY;");
+                shim_legacy_export($c);      // a file one build behind the code still answers
+                $c->exec("PRAGMA query_only=1;");
+                $c->query("SELECT 1 FROM job_postings LIMIT 1")->fetchColumn();
+                $pdo = $c;
+            } catch (Throwable $e) {
+                $pdo = null;
+            }
+        }
+    }
+    return $pdo;
+}
+
+/**
  * SALARY-EU-DETAIL: SALARY_EXPR turns the net pay of a project-hired post into gross with
  * gross_for_net(), the one net/gross formula (helpers.php). SQLite calls it as a function of
  * the same name. An SQLite function lives on the connection, so it is registered on every one.

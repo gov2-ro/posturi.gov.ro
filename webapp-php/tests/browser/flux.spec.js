@@ -73,13 +73,13 @@ test('an employer page: follow, reload, unfollow; the navbar counts it; the aler
   await expect(btn).toBeVisible();
   await expect(btn).toHaveText('Urmărește angajatorul');
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();   // the masthead counts new postings of searches and employers: none followed, no count
 
   await btn.click();
   await expect(btn).toHaveText('Nu mai urmări');
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-employer-msg]')).toContainText('Urmărești acest angajator');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');   // followed: the count of new postings (none newer than the first visit)
   const store = await storedEmployers(page);
   expect(store.version).toBe(1);
   expect(store.employers).toHaveLength(1);
@@ -88,13 +88,13 @@ test('an employer page: follow, reload, unfollow; the navbar counts it; the aler
 
   await page.reload();
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
 
   await btn.click();
   await expect(btn).toHaveText('Urmărește angajatorul');
   await expect(page.locator('[data-employer-msg]')).toContainText('nu mai este urmărit');
   expect((await storedEmployers(page)).employers).toHaveLength(0);
-  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();
 
   // The alert link: the subscribe form, with the key `employer=<slug>` and the employer name as the label.
   const href = await page.locator('[data-employer-alert]').getAttribute('href');
@@ -126,7 +126,7 @@ test('the cap of 10: a full list refuses the 11th and keeps every old entry', as
   await seed(page, { employers: ten });
   await page.goto(`/angajator/${E_CLUJ}/`);
   const btn = page.locator('[data-employer-follow]');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(10)');
+  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
   await btn.click();
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
   const limit = page.locator('[data-employer-limit]');
@@ -162,7 +162,7 @@ test('a corrupt employers store: no error, the toggle stays hidden, the value is
   await page.goto(`/angajator/${E_CLUJ}/`);
   await expect(page.locator('[data-employer-follow]')).toBeHidden();
   expect(await page.evaluate((k) => localStorage.getItem(k), EMP_KEY)).toBe('{"version":1,"employers":[');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();
 });
 
 // ---- Part B: the tabs ---------------------------------------------------------------------------------
@@ -210,7 +210,7 @@ test('Liste: „Angajatori urmăriți” lists name, unfollow, RSS and email ale
   await seed(page, { employers: [{ slug: E_CLUJ, name: N_CLUJ }, { slug: E_BACAU, name: N_BACAU }] });
   await page.goto('/salvate/?vedere=liste');
   await expect(page.locator('[data-count="employers"]')).toHaveText('(2)');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(2)');
+  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
   const rows = page.locator('[data-employers-list] > li');
   await expect(rows).toHaveCount(2);
   const row = page.locator(`[data-employer-slug="${E_CLUJ}"]`);
@@ -227,7 +227,7 @@ test('Liste: „Angajatori urmăriți” lists name, unfollow, RSS and email ale
 
   await row.getByRole('button', { name: /Nu mai urmări/ }).click();
   await expect(rows).toHaveCount(1);
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
   expect((await storedEmployers(page)).employers.map((e) => e.slug)).toEqual([E_BACAU]);
 
   // Gestionare: a confirm first; „Anulează” changes nothing.
@@ -479,7 +479,7 @@ test('Flux: save and note work on a card as on the list', async ({ page }) => {
   await expect(save).toContainText('Salvează');
   await save.click();
   await expect(save).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(5)');   // 2 saved + 1 search + 1 employer, plus this one
+  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');   // the Flux tab resets the count of new postings; a save does not change it
   const rec = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).records['https://posturi.gov.ro/anunt/fixture-1001'], PREF_KEY);
   expect(rec.savedAt).toBeTruthy();
   expect(rec.title).toBe('Asistent medical');            // the card's own snapshot

@@ -2,6 +2,13 @@
 
 ## 2026
 
+### 2026-12-09 — Specs of the masthead count after version 3 (Sonnet)
+
+**Done**
+- Defect fixed in `static/follow-count.js`: on the Flux tab (a visible `[data-flux-panel]`) it sent a second `/flux.json` request. Now a visit resets `posturi.flux.seen`, shows (0) and sends no request (flux.js asks). This fixes flux.spec 266 and 560 unchanged.
+- Outdated expectations updated (the masthead shows new postings of saved searches and followed employers, not saved items): flux.spec 70, 124, 159, 209, 473 (a followed employer gives (0); none followed gives no count); saved.spec 57, 389, 414, 485 and notes.spec 27 (the count stays hidden: a bookmark or a note does not touch it); saved.spec 615 (nav count fits) now seeds one saved search and stubs `/flux.json` with 12 new rows, so the badge shows (12).
+- Full Playwright run: 1101 passed, 60 skipped, 3 failed (alerts.spec.js:54, TEST-ALERTS-PRIVACY-LINK, at three widths).
+
 ### 2026-12-09 — LIST-HISTORY: the history of a search on the list (Sonnet, from the Opus brief)
 
 **Done**

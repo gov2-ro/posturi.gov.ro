@@ -56,7 +56,7 @@ test.afterEach(async ({ page }) => {
 
 test('save on the list survives reload; detail and /salvate/ agree; unsave in another tab updates this one', async ({ page, context }, testInfo) => {
   await page.goto('/posturi/');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();   // the masthead counts new postings of searches and employers, not saved items
   const save = saveBtn(page, 1001);
   await expect(save).toBeVisible();
   await expect(save).toHaveAttribute('aria-pressed', 'false');
@@ -64,7 +64,7 @@ test('save on the list survives reload; detail and /salvate/ agree; unsave in an
   await save.click();
   await expect(save).toHaveAttribute('aria-pressed', 'true');
   await expect(save).toHaveAttribute('aria-label', 'Elimină din salvate: Asistent medical');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();   // the masthead counts new postings of searches and employers, not saved items
   // First save explains where the data lives.
   await expect(page.locator('#pref-notice')).toBeVisible();
   await expect(page.locator('[data-notice-storage]')).toHaveText(PERSIST);
@@ -98,10 +98,10 @@ test('save on the list survives reload; detail and /salvate/ agree; unsave in an
   await expect(other.locator('[data-saved-heading-count]')).toHaveText('(1)');
 
   // Unsave in the other tab; the first tab follows without a reload.
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+  await expect(page.locator('[data-pref="save"]')).toHaveAttribute('aria-pressed', 'true');
   await other.locator('[data-pref="save"]').click();
   await expect(other.locator('[data-saved-list] li')).toHaveCount(0);
-  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();   // the masthead counts new postings of searches and employers, not saved items
   await expect(page.locator('[data-pref="save"]')).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -392,7 +392,7 @@ test('a reader with 25 saved jobs keeps all 25, cannot save more, can unsave', a
   await expect(page.locator('[data-saved-list] > li')).toHaveCount(25);
   await expect(page.locator('[data-saved-heading-count]')).toHaveText('(25)');
   await expect(page.locator('[data-saved-heading-count]')).toHaveText('(25)');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(25)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();   // the masthead counts new postings of searches and employers, not saved items
   expect(Object.keys((await stored(page)).records).length).toBe(25);
 
   await page.goto('/posturi/');
@@ -423,7 +423,7 @@ test.describe('storage failures', () => {
     await expect(page.locator('[data-pref-status]')).toContainText(SESSION_ONLY);
     await hideBtn(page, 1002).click();
     await expect(row(page, 1002)).toBeHidden();
-    await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+    await expect(page.locator('[data-saved-count]')).toBeHidden();
   });
 
   test('quota error and silently dropped writes are never reported as saved', async ({ page }) => {
@@ -495,7 +495,7 @@ test.describe('storage failures', () => {
     await page.goto('/posturi/');
     await expect(saveBtn(page, 1001)).toHaveAttribute('aria-pressed', 'true');
     await expect(saveBtn(page, 1002)).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+    await expect(page.locator('[data-saved-count]')).toBeHidden();
     await expect(page.locator('[data-pref-status]')).toContainText('4 intrări invalide');
     await saveBtn(page, 1005).click();
     const s = await stored(page);
@@ -617,6 +617,11 @@ test('widths: no horizontal overflow on list, saved, detail, employer; nav count
   for (let i = 0; i < 12; i++) recs.push(rec(2001 + i, { savedAt: at(i), title: 'Un titlu foarte lung de anunț care trebuie să se rupă corect pe ecrane înguste ' + i, employer: 'Administrația de Salubrizare Tunari și Primăria' }));
   recs.push(rec(1002, { hiddenAt: at(50) }));
   await seed(page, recs);
+  // The masthead count is the new postings of the saved searches: one saved search and 12 rows newer than the visit.
+  await page.evaluate(() => localStorage.setItem('posturi.searches.v1', JSON.stringify({ version: 1, defaultId: null,
+    searches: { 'judet%5B%5D=cluj': { key: 'judet%5B%5D=cluj', qs: 'judet%5B%5D=cluj', sort: '', label: 'Cluj', savedAt: '2026-10-01T10:00:00.000Z', openedAt: null } } })));
+  await page.route('**/flux.json*', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ rows: Array.from({ length: 12 }, (_, i) => ({ id: i, published_at: '2999-01-01' })) }) }));
   for (const [url, name] of [['/', 'list'], ['/salvate/?vedere=liste', 'saved'], ['/salvate/?vedere=ascunse', 'saved-hidden'],
     ['/job/1001-asistent-medical-generalist/', 'detail'], ['/angajator/spitalul-clinic-judetean-cluj/', 'employer']]) {
     await page.goto(url);

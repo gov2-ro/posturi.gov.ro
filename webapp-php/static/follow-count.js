@@ -10,7 +10,7 @@
  *   posturi.flux.seen   the time of the last visit of the Flux tab (ISO). The first run stores the current time: the count starts at 0.
  *   posturi.flux.count  {sig, at, pubs}: the last answer (the days of publication of its rows), its time, and the request
  *                       that it answers. One request at most each hour for the same set of keys.
- * The Flux tab (a visible [data-flux-panel]) sets `seen` to now: a visit resets the count.
+ * The Flux tab (a visible [data-flux-panel]) sets `seen` to now and shows 0: a visit resets the count. It sends no request (flux.js does).
  */
 (function () {
   'use strict';
@@ -59,11 +59,12 @@
     var visit = !!document.querySelector('[data-flux-panel]:not([hidden])');
     var seen = seenTime(visit);
     var url = request();
+    // The Flux tab loads its own /flux.json (static/flux.js): a visit resets `seen` and the count, and sends no request.
+    if (visit && url) { badge.textContent = '(0)'; badge.setAttribute('data-new-count', '0'); badge.hidden = false; return; }
     if (!url) { badge.hidden = true; badge.removeAttribute('data-new-count'); return; }
     var cached = null;
     try { cached = JSON.parse(read(CACHE) || 'null'); } catch (e) { cached = null; }
     if (cached && cached.sig === url && Array.isArray(cached.pubs) && Date.now() - cached.at < HOUR) { show(cached.pubs, seen); return; }
-    if (visit) { badge.textContent = '(0)'; badge.setAttribute('data-new-count', '0'); badge.hidden = false; }   // the Flux tab asks for itself
     var mine = ++seq;
     fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', headers: { 'Accept': 'application/json' } })
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })

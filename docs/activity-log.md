@@ -9,6 +9,14 @@
 - Outdated expectations updated (the masthead shows new postings of saved searches and followed employers, not saved items): flux.spec 70, 124, 159, 209, 473 (a followed employer gives (0); none followed gives no count); saved.spec 57, 389, 414, 485 and notes.spec 27 (the count stays hidden: a bookmark or a note does not touch it); saved.spec 615 (nav count fits) now seeds one saved search and stubs `/flux.json` with 12 new rows, so the badge shows (12).
 - Full Playwright run: 1101 passed, 60 skipped, 3 failed (alerts.spec.js:54, TEST-ALERTS-PRIVACY-LINK, at three widths).
 
+### 2026-12-09 — The masthead count shows only from 1 (Sonnet, owner request)
+
+**Done**
+- `static/follow-count.js` hides the badge when the count is 0 and on a Flux visit. flux.spec and follow.spec expect the hidden badge. saved.spec 615 keeps `(12)`. New test in follow.spec.js: 3 newer rows show `(3)`; a Flux visit hides it.
+
+**Hard**
+- Below sm the nav is behind the menu button, so the new test checks `data-new-count`, not visibility.
+
 ### 2026-12-09 — LIST-HISTORY: the history of a search on the list (Sonnet, from the Opus brief)
 
 **Done**

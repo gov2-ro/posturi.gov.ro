@@ -84,11 +84,11 @@ test('the count is the new postings since the last visit; one request an hour; a
   // The Flux tab resets the count.
   await page.goto('/salvate/');
   await expect(page.locator('[data-flux-panel]')).toBeVisible();
-  await expect(count(page)).toHaveText('(0)');
+  await expect(count(page)).toBeHidden();
   const seen = await page.evaluate((k) => localStorage.getItem(k), SEEN);
   expect(Date.parse(seen)).toBeGreaterThan(Date.parse('2026-12-01T00:00:00Z'));
   await page.goto('/posturi/');
-  await expect(count(page)).toHaveText('(0)');
+  await expect(count(page)).toBeHidden();
 });
 
 test('a new set of keys asks again; the answer is kept with its keys', async ({ page }) => {
@@ -130,4 +130,16 @@ test('the home page and the follow block of the list link to the builder', async
   // The block is not in the way: it opens in the dialog, and the link follows the filters.
   await page.goto('/');
   await expect(page.locator('#urmareste [data-ab-history]')).toBeHidden();
+});
+
+test('3 newer rows show (3); a Flux visit hides the count', async ({ page }) => {
+  await setup(page, { seen: '2026-09-15T10:00:00.000Z', days: ['2026-10-01', '2026-10-02', '2026-10-03'] });
+  await page.goto('/posturi/');
+  await expect(count(page)).toHaveText('(3)');
+  await expect(count(page)).toHaveAttribute('data-new-count', '3');   // below sm the nav is behind the menu button, so no toBeVisible
+  await page.goto('/salvate/');
+  await expect(page.locator('[data-flux-panel]')).toBeVisible();
+  await expect(count(page)).not.toHaveAttribute('data-new-count', /.*/);
+  await page.goto('/posturi/');
+  await expect(count(page)).not.toHaveAttribute('data-new-count', /.*/);
 });

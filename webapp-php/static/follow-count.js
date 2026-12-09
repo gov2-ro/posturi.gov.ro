@@ -4,13 +4,13 @@
  * It counts the open postings that the saved searches and the followed employers find, published after the day of the last
  * visit (the answer of /flux.json has the day of publication, not the hour, so a posting of the day of the visit is not new).
  * The saved postings (bookmarks) are not in the count. A reader with no saved search and no followed employer sends no
- * request and sees no count.
+ * request and sees no count. A count of 0 is not shown either.
  *
  * localStorage:
  *   posturi.flux.seen   the time of the last visit of the Flux tab (ISO). The first run stores the current time: the count starts at 0.
  *   posturi.flux.count  {sig, at, pubs}: the last answer (the days of publication of its rows), its time, and the request
  *                       that it answers. One request at most each hour for the same set of keys.
- * The Flux tab (a visible [data-flux-panel]) sets `seen` to now and shows 0: a visit resets the count. It sends no request (flux.js does).
+ * The Flux tab (a visible [data-flux-panel]) sets `seen` to now and hides the count: a visit resets it. It sends no request (flux.js does).
  */
 (function () {
   'use strict';
@@ -50,18 +50,20 @@
   function show(pubs, seen) {
     var d = day(seen);
     var n = pubs.filter(function (p) { return typeof p === 'string' && p > d; }).length;
+    if (n < 1) { hide(); return; }   // "with count in brackets, if any": 0 shows nothing
     badge.textContent = '(' + n + ')';
     badge.setAttribute('data-new-count', String(n));
     badge.hidden = false;
   }
+
+  function hide() { badge.hidden = true; badge.removeAttribute('data-new-count'); }
 
   function run() {
     var visit = !!document.querySelector('[data-flux-panel]:not([hidden])');
     var seen = seenTime(visit);
     var url = request();
     // The Flux tab loads its own /flux.json (static/flux.js): a visit resets `seen` and the count, and sends no request.
-    if (visit && url) { badge.textContent = '(0)'; badge.setAttribute('data-new-count', '0'); badge.hidden = false; return; }
-    if (!url) { badge.hidden = true; badge.removeAttribute('data-new-count'); return; }
+    if (visit || !url) { hide(); return; }
     var cached = null;
     try { cached = JSON.parse(read(CACHE) || 'null'); } catch (e) { cached = null; }
     if (cached && cached.sig === url && Array.isArray(cached.pubs) && Date.now() - cached.at < HOUR) { show(cached.pubs, seen); return; }

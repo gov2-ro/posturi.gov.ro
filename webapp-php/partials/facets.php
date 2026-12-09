@@ -20,6 +20,14 @@
  */
 ?>
 <div id="facet-list"<?= $is_htmx ? ' hx-swap-oob="true"' : '' ?>>
+<?php /* ALERT-BUILDER (phase 3): shows the options with no posting. A control of this browser only: no `name`, so it
+   never reaches the URL; static/facet-empty.js unhides it, and keeps the choice in localStorage. */ ?>
+<div class="pg-empty-toggle" data-empty-toggle-wrap hidden>
+  <label class="flex cursor-pointer items-center gap-2 py-1 text-xs text-ink-muted">
+    <input type="checkbox" class="accent-gov shrink-0" data-empty-toggle>
+    <span>Arată și opțiunile fără anunțuri</span>
+  </label>
+</div>
         <?php
         /**
          * The value rows of a group. An item with `children` is a tree node
@@ -42,10 +50,12 @@
                 $dead = !$on && $cnt !== '' && (int)$cnt === 0;
                 $neg = $negatable && !isset($item['param']) && in_array($val, $not, true);
                 $dead = $dead && !$neg;
+                // ALERT-BUILDER: a row with no posting is hidden, unless it is switched on or excluded (it must stay removable).
+                $empty = !empty($item['empty']) && !$on && !$neg;
                 $kids = $item['children'] ?? [];
                 $kids_on = $kids && facet_tree_has($kids, array_merge($active, $not));
                 $tree_key = $name . ':' . $val; ?>
-              <div class="facet-row flex items-center gap-1<?= $neg ? ' facet-row-not' : '' ?>"<?= $depth ? ' data-depth="' . $depth . '"' : '' ?>>
+              <div class="facet-row flex items-center gap-1<?= $neg ? ' facet-row-not' : '' ?><?= $empty ? ' facet-row-empty' : '' ?>"<?= $depth ? ' data-depth="' . $depth . '"' : '' ?>>
                 <?php if ($kids): ?>
                 <button type="button" class="facet-twisty" data-tree-key="<?= e($tree_key) ?>" aria-expanded="<?= $kids_on ? 'true' : 'false' ?>"
                         aria-label="Subgrupe: <?= e($lbl) ?>"><span aria-hidden="true">▸</span></button>
@@ -58,7 +68,7 @@
                   <span class="flex-1 truncate text-sm text-ink <?= $dead ? '' : 'transition-colors group-hover:text-gov' ?>"><?= e($lbl) ?></span>
                   <span class="shrink-0 font-mono text-xs text-ink-muted"><?= $cnt === '' ? '' : $cnt ?></span>
                 </label>
-                <?php if ($negatable && !isset($item['param'])): ?>
+                <?php if ($negatable && !isset($item['param']) && !$empty): ?>
                 <?php /* "Fără": excludes the value. A real checkbox (sr-only) inside
                    its own label, so it is one Tab stop and announces its state. */ ?>
                 <?php $not_lbl = (string)($item['not_label'] ?? ('Exclude: ' . $lbl)); ?>
@@ -74,6 +84,29 @@
               </div>
               <?php endif;
             endforeach;
+        }
+
+        /**
+         * ALERT-BUILDER (phase 3): the options of a fixed vocabulary that no posting matches now. They are
+         * rendered, disabled, with the class `facet-row-empty`, and a stylesheet rule hides them. A script
+         * shows them when the reader ticks "Arată și opțiunile fără anunțuri". The choice lives in the browser
+         * only (localStorage): it adds no URL parameter, so the search key and the page cache do not change.
+         *
+         * @param array<int,array<string,mixed>> $items  the options with postings: val, label, cnt
+         * @param array<string,string>           $labels value => label of the vocabulary
+         */
+        function facet_pad(array $items, array $labels, array $extra = [], bool $ordered = false): array {
+            $have = array_map(fn($i) => (string)($i['val'] ?? ''), $items);
+            foreach ($labels as $val => $label) {
+                if (in_array((string)$val, $have, true)) continue;
+                $items[] = ['val' => (string)$val, 'label' => (string)$label, 'cnt' => 0, 'empty' => true]
+                    + ($extra[(string)$val] ?? []);
+            }
+            if ($ordered) {   // a vocabulary with its own order (pay, experience): the options keep it
+                $pos = array_flip(array_map('strval', array_keys($labels)));
+                usort($items, fn($a, $b) => ($pos[(string)$a['val']] ?? 99) <=> ($pos[(string)$b['val']] ?? 99));
+            }
+            return $items;
         }
 
         /** Whether any value in a subtree is among $vals. */
@@ -143,7 +176,8 @@
             $is_open  = (bool)$selected;      // never hide a filter that is switched on
             $mode     = facet_mode($name);
             ?>
-            <details id="facet-<?= e($name) ?>" class="facet-group mb-1 border-b border-line/60 pb-1" data-facet="<?= e($name) ?>"<?= $selected ? ' data-selected="1"' : '' ?><?= $open ? ' data-default-open' : '' ?><?= $is_open ? ' open' : '' ?>>
+            <?php $all_empty = $items && !$selected && !array_filter($items, fn($i) => empty($i['empty'])); ?>
+            <details id="facet-<?= e($name) ?>" class="facet-group<?= $all_empty ? ' facet-group-empty' : '' ?> mb-1 border-b border-line/60 pb-1" data-facet="<?= e($name) ?>"<?= $selected ? ' data-selected="1"' : '' ?><?= $open ? ' data-default-open' : '' ?><?= $is_open ? ' open' : '' ?>>
               <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-xs font-semibold uppercase tracking-widest text-ink-muted marker:content-none hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <span><?= e($label) ?><?php if ($selected): ?> <span class="font-mono text-gov normal-case tracking-normal">(<?= count($selected) ?>)</span><?php endif; ?></span>
                 <span aria-hidden="true" class="facet-caret text-ink-muted transition-transform">▾</span>
@@ -208,12 +242,27 @@
         // Județ and Domeniu profesional start open (data-default-open).
         // Order (261016): where, who employs, what job, pay, what it asks, how it
         // runs, then the long tail — skills and documents last, they are mostly fluff.
-        facet_group('Județ',               $judet_options,      'judet',      $judet_slugs, true);
+        // ALERT-BUILDER: the vocabularies whose zero-count options are rendered hidden (facet_pad()).
+        $pad_salary = [];
+        foreach (SALARY_NET_BUCKETS as $b) $pad_salary[$b['key']] = $b['label'];
+        $pad_salary[SALARY_NONE] = SALARY_NONE_LABEL;
+        $pad_exp = [];
+        foreach (EXP_BUCKETS as $b) $pad_exp[$b['key']] = $b['label'];
+        $pad_studies = [];
+        $pad_studies_extra = [];
+        foreach (array_reverse(STUDIES_ORDER) as $k) {
+            $pad_studies[$k] = STUDIES_LABELS[$k] ?? $k;
+            $pad_studies_extra[$k] = ['not_label' => studies_not_label($k)];
+        }
+        $pad_interes = array_intersect_key(INTERES_LABELS, array_flip(interes_values()));
+        $pad_funding = FUNDING_SOURCE_LABELS;
+        unset($pad_funding['nespecificat']);
+        facet_group('Județ',               facet_pad($judet_options, judet_names_sorted()), 'judet', $judet_slugs, true);
         facet_group('Localitate',          $loc_options,        'loc',        $loc_sel);
         facet_group('Domeniu profesional', $family_options,     'family',     $families,    false, $auto_help);
-        facet_group('Instituție',          $inst_options,       'inst',       $inst_sel, false,
+        facet_group('Instituție',          facet_pad($inst_options, EMPLOYER_KIND_LABELS),       'inst',       $inst_sel, false,
                     'Tipul instituției, după numele angajatorului.');
-        facet_group('Sector angajator',    $sector_options,     'sector',     $sector_sel);
+        facet_group('Sector angajator',    facet_pad($sector_options, EMPLOYER_SECTOR_LABELS),     'sector',     $sector_sel);
         facet_group('Nivel angajator',     $emp_cat_options,    'employer_cat', $emp_cats, false,
                     'Eticheta din sursă (posturi.gov.ro): local, județean, național.');
         // 261016: occupations as the COR tree (Clasificarea Ocupațiilor din România):
@@ -222,53 +271,48 @@
                     'După Clasificarea Ocupațiilor din România (COR), dedusă din titlul postului. ▸ deschide subgrupele.');
         facet_group('Ocupație',            $occupation_options, 'occupation', $occ_sel,     false, $auto_help);
         // Estimated (law in force, declared pay or draft law) unless the posting states a salary.
-        facet_group('Salariu',             $salary_options,     'salary_bucket', $sal_bucket, false,
+        facet_group('Salariu',             facet_pad($salary_options, $pad_salary, [], true),     'salary_bucket', $sal_bucket, false,
                     'Salariul anunțat, altfel cel estimat după legea în vigoare (Legea 153/2017). Net lunar estimat, de la gradația minimă cerută, cu indemnizația de hrană unde legea o dă.');
-        facet_group('Nivel de studii',     $studies_options,    'studies_level', $studies_lvls, false,
+        facet_group('Nivel de studii',     facet_pad($studies_options, $pad_studies, $pad_studies_extra),    'studies_level', $studies_lvls, false,
                     'Nivelul cerut de anunț sau dedus din ocupație; nu stabilește dacă vă calificați.');
-        facet_group('Domeniu de studii',   $isced_options,      'isced',      $isced_sel);
-        facet_group('Experiență minimă',   $exp_options,        'exp_level',  $exp_levels, false,
+        facet_group('Domeniu de studii',   facet_pad($isced_options, ISCED_FIELD_LABELS),      'isced',      $isced_sel);
+        facet_group('Experiență minimă',   facet_pad($exp_options, $pad_exp, [], true),        'exp_level',  $exp_levels, false,
                     $auto_help . ' Unele intervale includ anunțuri fără experiență precizată.');
-        facet_group('Posturi interesante', $interes_options,    'interes',    $interes_sel, false,
+        facet_group('Posturi interesante', facet_pad($interes_options, $pad_interes),    'interes',    $interes_sel, false,
                     'Fapte despre anunț, față de celelalte posturi active. Nu sunt o părere despre angajator.');
-        facet_group('Funcție',             $level_options,      'level',      $levels);
+        facet_group('Funcție',             facet_pad($level_options, JOB_LEVEL_LABELS),      'level',      $levels);
         // 261016: the source's "Categorie" (contractuală / publică / militară) is the
         // institution's free pick — muncitori filed as "Funcție publică". Replaced by
         // the regime read off the title's grade and the hiring wording.
-        facet_group('Tip funcție',         $regime_options,     'regime',     $regime_sel, false,
+        facet_group('Tip funcție',         facet_pad($regime_options, JOB_REGIME_LABELS),     'regime',     $regime_sel, false,
                     'Funcție publică: funcționar public (clasă și grad în titlu). Contractuală: contract de muncă. Dedus din textul anunțului.');
-        facet_group('Contract',            $duration_options,   'duration',   $duration_sel);
+        facet_group('Contract',            facet_pad($duration_options, CONTRACT_DURATION_LABELS),   'duration',   $duration_sel);
         // 261016: Program, Ture, Telemuncă and Normă parțială were four groups
         // about one question. One group now; each switch keeps its own parameter.
-        $program_items = $schedule_options;
-        if ($shift_count || $shift) {
-            $program_items[] = ['val' => '1', 'param' => 'shift', 'on' => (bool)$shift,
-                                'label' => 'Ture, gărzi sau weekend', 'cnt' => $shift_count];
-        }
-        if ($remote_count || $remote) {
-            $program_items[] = ['val' => '1', 'param' => 'remote', 'on' => (bool)$remote,
-                                'label' => 'Telemuncă sau hibrid', 'cnt' => $remote_count];
-        }
-        if ($parttime_count || $parttime) {
-            $program_items[] = ['val' => '1', 'param' => 'parttime', 'on' => (bool)$parttime,
-                                'label' => 'Fracțiune de normă precizată', 'cnt' => $parttime_count];
+        $program_items = facet_pad($schedule_options, SCHEDULE_LABELS);
+        // A switch with no posting is rendered too, hidden (ALERT-BUILDER): "Telemuncă sau hibrid" can be 0.
+        foreach ([['shift', 'Ture, gărzi sau weekend', $shift_count, $shift],
+                  ['remote', 'Telemuncă sau hibrid', $remote_count, $remote],
+                  ['parttime', 'Fracțiune de normă precizată', $parttime_count, $parttime]] as [$param, $label, $cnt, $on]) {
+            $program_items[] = ['val' => '1', 'param' => $param, 'on' => (bool)$on, 'label' => $label, 'cnt' => $cnt]
+                + ($cnt || $on ? [] : ['empty' => true]);
         }
         facet_group('Program de lucru',    $program_items,      'schedule',   $schedule_sel);
         // BETA-V5 facts — offered once v5 extractions exist (a v4 row was never asked).
-        facet_group('Tip concurs', $recr_options, 'recruitment', $recr_sel, false,
+        facet_group('Tip concurs', facet_pad($recr_options, RECRUITMENT_KIND_SHORT), 'recruitment', $recr_sel, false,
                     'Promovarea este un examen doar pentru angajații instituției.');
         foreach ([['temp_vacant', 'Statutul postului', 'Post temporar vacant', $temp_vacant_count, $temp_vacant],
                   ['remote_apply', 'Depunere', 'Fără deplasare (e-mail, poștă, online)', $remote_apply_count, $remote_apply]]
                  as [$param, $group, $label, $cnt, $on]) {
-            if ($cnt || $on) facet_group($group, [['val' => '1', 'label' => $label, 'cnt' => $cnt]], $param, $on ? ['1'] : []);
+            facet_group($group, [['val' => '1', 'label' => $label, 'cnt' => $cnt] + ($cnt || $on ? [] : ['empty' => true])], $param, $on ? ['1'] : []);
         }
-        facet_group('Finanțare',           $funding_options,    'funding',    $funding_sel);
-        facet_group('Domeniu de activitate', $domain_options,   'domain',     $domain_sel);
+        facet_group('Finanțare',           facet_pad($funding_options, $pad_funding),    'funding',    $funding_sel);
+        facet_group('Domeniu de activitate', facet_pad($domain_options, POLICY_DOMAIN_LABELS),   'domain',     $domain_sel);
         facet_group('Limbi străine',       $lang_options,       'lang',       $lang_sel);
         facet_group('Competențe',          $skill_options,      'skill',      $skill_sel);
         facet_group('Specialitate medicală', $medspec_options,  'medspec',    $medspec_sel, false,
                     'Specialitatea numită în titlul anunțului.');
-        facet_group('Documente necesare',  $cred_options,       'credential', $cred_sel);
+        facet_group('Documente necesare',  facet_pad($cred_options, CREDENTIAL_KIND_LABELS),       'credential', $cred_sel);
         $dates_on = $exp_after !== '' || $exp_before !== '';
         ?>
         <details class="facet-group mb-1 border-b border-line/60 pb-1" data-facet="termen"<?= $dates_on ? ' data-selected="1" open' : '' ?>>
@@ -295,4 +339,5 @@
         <?php if ($active_chips): ?>
           <a href="/posturi/" class="pg-clear mt-2 block py-1 text-center text-xs text-gov hover:underline">✕ Șterge filtrele</a>
         <?php endif; ?>
+        <p class="pg-build-alert mt-3 text-xs leading-snug text-ink-muted">Nu găsești o opțiune? <a href="/alerte/nou/" class="text-gov underline">Construiește o alertă.</a></p>
 </div>

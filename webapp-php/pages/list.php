@@ -903,6 +903,9 @@ if ($is_htmx && !isset($_GET['page'])) require __DIR__ . '/../partials/facets.ph
   <?= follow_group_html('id="follow-fab" data-follow-group hidden class="follow-group follow-fab"') ?>
 </div>
 
+<?php /* ALERT-BUILDER (phase 3): the toggle for the options with no posting (partials/facets.php). */ ?>
+<script src="/static/facet-empty.js?v=<?= @filemtime(__DIR__ . '/../static/facet-empty.js') ?: '1' ?>" defer></script>
+
 <script>
 (function () {
   var panel    = document.getElementById('facet-panel');

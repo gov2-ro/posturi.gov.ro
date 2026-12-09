@@ -54,6 +54,8 @@ module.exports = defineConfig({
       timeout: 20_000,
       env: {
         POSTURI_DB: fixture,
+        // ALERT-BUILDER: the fixture is a valid history file too (same schema, no long texts needed).
+        POSTURI_HISTORY_DB: fixture,
         POSTURI_TODAY: '2026-10-03',
         ALERTS_DIR: alertsDir,
       },

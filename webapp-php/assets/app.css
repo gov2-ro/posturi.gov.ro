@@ -724,3 +724,15 @@
   .pg-quote p + p { margin-top: 0.25rem; }
   .pg-quote footer { margin-top: 0.25rem; font-size: 0.75rem; color: rgb(var(--c-ink-muted)); }
 }
+
+/* ALERT-BUILDER (phase 3): the options with no posting are in the markup, hidden. static/facet-empty.js sets
+   `data-show-empty` on <html> when the reader ticks "Arată și opțiunile fără anunțuri". */
+@layer app {
+  .facet-row-empty, .facet-group-empty { display: none; }
+  html[data-show-empty] .facet-row-empty { display: flex; }
+  html[data-show-empty] .facet-group-empty { display: block; }
+  .pg-empty-toggle[hidden] { display: none; }
+  html[data-layout] .pg-empty-toggle:not([hidden]), html[data-layout] .pg-build-alert {
+    display: inline-flex; align-items: center; height: var(--pg-bar-h); margin: 0; padding: 0 0.5rem; white-space: nowrap;
+  }
+}

@@ -181,7 +181,7 @@ test('filter bar: search, view, status and sort share row 1; the filters follow 
     const b = await bar.boundingBox();
     const boxesOf = async (sels) => {
       const out = [];
-      for (const sel of sels) for (const el of await page.locator(sel).all()) out.push([sel, await el.boundingBox()]);
+      for (const sel of sels) for (const el of await page.locator(sel).all()) { const bb = await el.boundingBox(); if (bb) out.push([sel, bb]); }   // a hidden group (ALERT-BUILDER, no posting) has no box
       return out;
     };
     const row1 = await boxesOf(['#q', '#layout-switch', '.pg-status', '.pg-sort']);

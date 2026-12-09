@@ -33,7 +33,7 @@ test('/salvate/ has the alerts block with a link to /alerte/, for each reader (n
   // The link works, and the footer keeps "Alerte pe email".
   const p2 = await browser.newPage({ baseURL });
   await p2.goto('/salvate/?vedere=liste');
-  await p2.locator('[data-alerts-block] a').click();
+  await p2.locator('[data-alerts-block] a[href="/alerte/"]').click();
   await expect(p2).toHaveURL(/\/alerte\/$/);
   await p2.goto('/');
   await expect(p2.locator('footer a[href="/alerte/"]')).toHaveText('Alerte pe email');

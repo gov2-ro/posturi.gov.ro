@@ -825,6 +825,7 @@ The site has a public JSON API without tokens. The docs page for readers is `/ap
 | `GET /api/v1/` | The index: `api_version`, `data` (`built_at`, `postings`), the links. |
 | `GET /api/v1/posturi` | The list: 100 rows for each page, `?page=N`, the filters of the list page, `q` and `employer`. The order is `published_at DESC, id DESC`. |
 | `GET /api/v1/posturi/<id>` | One posting with its structured data (extraction, pay, calendar, attachments, body). 404 when the ID is not in the export. |
+| `GET /api/v1/statistici` | The state as an employer, for the gov2.ro dashboard (version 2): postings published in the last 90 days up to the data build date, the change against the 90 days before (null while that period is not complete), the monthly line from `API_STATS_COMPLETE_SINCE`, domains with share and median net salary, employer kinds, the salary distribution. No lists, no counties. No parameters. `api_statistici()`. |
 | `GET /api/v1/descarcare` | The bulk download: every posting of the export as `api_posting()` objects, one `.json.gz` file. |
 
 - **One serializer.** `api_list_row()` and `api_posting()` in `webapp-php/inc/api.php` serve the list, the posting and the download. The list row has every field of a `/posturi.json` row, with the same values (`tests/api_test.php` compares them). `api_posting()` leaves out the internal fields: the selector and grid row IDs of `sal_json`, the `inf_*` columns, the provenance hashes and times, `quality`, `source_host`, `employer_id` and `judet_id`.

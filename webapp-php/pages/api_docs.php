@@ -15,6 +15,7 @@ $toc = [
     'adrese'      => 'Adrese',
     'parametri'   => 'Parametrii listei',
     'paginare'    => 'Paginile și ordinea',
+    'statistici'  => 'Cifre de ansamblu',
     'descarcare'  => 'Descărcarea completă',
     'limite'      => 'Limite și coduri HTTP',
     'campuri'     => 'Câmpurile unui anunț',
@@ -107,6 +108,31 @@ require __DIR__ . '/../inc/header.php';
         <div class="g2-inset"><p>Datele se schimbă de 2–3 ori pe zi. Dacă citiți paginile una după alta în timp ce datele se schimbă,
           puteți sări peste un anunț sau îl puteți citi de două ori. Pentru toate anunțurile folosiți
           <a href="#descarcare">descărcarea completă</a>.</p></div>
+
+        <?= toc_h2($toc, 'statistici', 'g2-heading-section') ?>
+        <p>Adresa <a href="/api/v1/statistici" class="text-gov hover:underline"><code>/api/v1/statistici</code></a> descrie statul ca angajator: volumul de anunțuri, evoluția lui, domeniile, tipurile de angajator și salariul. Ea nu are parametri.</p>
+        <p>Toate numerele numără anunțuri <strong>publicate</strong> în fereastră, o dată fiecare. Fereastra are 90 de zile și se termină la data construirii datelor (<code>data_built_at</code>), nu la data de azi.
+          Câmpul „număr de posturi” din sursă nu se adună, fiindcă are valori imposibile. Excepția este <code>active</code>: anunțurile active, ca în lista site-ului
+          (<code>application_status</code> este <code>confirmed_open</code>, <code>unconfirmed</code> sau <code>unknown</code>).</p>
+        <?= $code('GET ' . $origin . '/api/v1/statistici') ?>
+        <?= $code('{"api_version":"v1","data_built_at":"…",
+ "window":{"days":90,"from":"2026-08-26","to":"2026-11-23"},
+ "postings":{"n":8165,"prev_n":null,"change_pct":null},
+ "active":1538,
+ "monthly":{"complete_since":"2026-09","points":[{"month":"2026-09","n":2668,"partial":false}, …]},
+ "domains":[{"key":"sanatate","label":"Sănătate","n":2628,"share_pct":32.2,"prev_n":null,
+             "salary":{"median":3243,"n":2413},"url":"…/?family%5B%5D=s%C4%83n%C4%83tate"}, …],
+ "employers":[{"key":"spital","label":"Spitale și unități sanitare","n":3009,"share_pct":36.9}, …],
+ "salary":{"basis":"net","definition":"…","median":3155,"p25":2642,"p75":3697,"n":7110,"coverage_pct":87.1,"reference":null},
+ "notes":["…"]}') ?>
+        <ul class="list-disc pl-5 space-y-1">
+          <li><code>postings</code>: anunțurile ferestrei; <code>prev_n</code>: cele din cele 90 de zile dinainte; <code>change_pct</code>: variația în procente. Ambele sunt <code>null</code> când fereastra precedentă nu este în perioada completă.</li>
+          <li><code>monthly</code>: anunțurile pe luna publicării, de la <code>complete_since</code> (prima lună în care colectarea a fost completă). Luna ferestrei are <code>partial: true</code> dacă nu s-a terminat.</li>
+          <li><code>domains</code>: toate domeniile profesionale ale primei pagini, „Altele” la sfârșit (restul anunțurilor). <code>salary.median</code>: mediana salariului net estimat; <code>null</code> sub 30 de estimări. <code>url</code> deschide anunțurile active ale domeniului.</li>
+          <li><code>employers</code>: tipul de angajator (etichetele site-ului), primele 8 și „Altele”.</li>
+          <li><code>salary</code>: <code>basis</code> este <code>net</code>. Estimarea este mijlocul intervalului de bază brut al legii în vigoare (<code>sal_min</code>, <code>sal_max</code>, încredere <code>exact</code> sau <code>interval</code>), transformat în net ca pe site; fără posturile pe proiecte europene. <code>p25</code>, <code>p75</code>: cuartilele; <code>coverage_pct</code>: cota anunțurilor cu estimare. <code>reference</code> este <code>null</code>: datele proiectului nu au o valoare națională INS pe aceeași bază.</li>
+          <li><code>notes</code>: propoziții despre cum se citesc cifrele.</li>
+        </ul>
 
         <?= toc_h2($toc, 'descarcare', 'g2-heading-section') ?>
         <p>Adresa <a href="/api/v1/descarcare" class="text-gov hover:underline"><code>/api/v1/descarcare</code></a> dă toate anunțurile bazei de date într-un singur fișier:

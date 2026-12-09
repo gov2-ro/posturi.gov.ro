@@ -120,6 +120,78 @@ run_suite('the list: count, pages, next and prev, the last page, the page after 
     api_expect_error($base, '/api/v1/posturi?status=all&page=99999999999999999999', 404, 'a huge page');
 });
 
+run_suite('the statistics (version 2): the window, the domains, the employer kinds, the salary, the monthly line', function () use ($base, $db_path) {
+    [$st, $j, $h] = api_get($base, '/api/v1/statistici');
+    assert_same(200, $st, 'status');
+    assert_same('*', $h['access-control-allow-origin'] ?? '', 'CORS');
+    assert_contains('s-maxage=3600', $h['cache-control'] ?? '', 'the default cache policy');
+    assert_same(['api_version', 'data_built_at', 'window', 'postings', 'active', 'monthly', 'domains', 'employers', 'salary', 'notes'],
+        array_keys($j), 'the keys of the contract');
+    assert_same('2026-10-03 09:00:00', $j['data_built_at'], 'data_built_at');
+    // The window ends on the build date of the data, 90 days including both ends.
+    assert_same(['days' => 90, 'from' => '2026-07-06', 'to' => '2026-10-03'], $j['window'], 'the window');
+
+    $pdo = new PDO('sqlite:' . $db_path);
+    $one = fn(string $sql) => (int)$pdo->query($sql)->fetchColumn();
+    $d10 = 'substr(published_at,1,10)';
+    $in = "$d10 >= '2026-07-06' AND $d10 <= '2026-10-03'";
+    $n = $one("SELECT COUNT(*) FROM job_postings WHERE $in");
+    assert_true($n > 0, 'the fixture has postings in the window');
+    assert_same($n, $j['postings']['n'], 'postings.n (SQL)');
+    // The previous window starts before the first complete month: no previous figure, no change.
+    assert_same(['n' => $n, 'prev_n' => null, 'change_pct' => null], $j['postings'], 'no previous window inside the complete period');
+    assert_same($one("SELECT COUNT(*) FROM job_postings WHERE application_status IN ('confirmed_open','unconfirmed','unknown')"), $j['active'], 'active (SQL)');
+    assert_same(api_get($base, '/api/v1/posturi')[1]['count'], $j['active'], 'active = the count of the default list');
+
+    // The monthly line: from complete_since, the month of the window end is partial.
+    assert_same('2026-09', $j['monthly']['complete_since'], 'complete_since');
+    assert_same(['2026-09', '2026-10'], array_column($j['monthly']['points'], 'month'), 'monthly: the months from complete_since');
+    foreach ($j['monthly']['points'] as $pt) {
+        assert_same($one("SELECT COUNT(*) FROM job_postings WHERE substr(published_at,1,7) = '{$pt['month']}' AND $d10 <= '2026-10-03'"), $pt['n'], "monthly {$pt['month']} (SQL)");
+        assert_same($pt['month'] === '2026-10', $pt['partial'], "monthly {$pt['month']}: partial only for the month of the window end");
+    }
+
+    // Domains: all of the site's, Altele last, the counts add up to the window, the shares follow.
+    assert_same(count(HOME_DOMAINS), count($j['domains']), 'all the domains');
+    assert_same('altele', end($j['domains'])['key'], 'Altele is last');
+    assert_same($n, array_sum(array_column($j['domains'], 'n')), 'the domains hold every posting once');
+    $ns = array_column(array_slice($j['domains'], 0, -1), 'n');
+    $sorted = $ns;
+    rsort($sorted);
+    assert_same($sorted, $ns, 'domains: largest first');
+    $dm = array_column($j['domains'], null, 'key');
+    assert_same($one("SELECT COUNT(*) FROM job_postings WHERE $in AND inf_profession_family = 'sănătate'"), $dm['sanatate']['n'], 'sanatate n (SQL)');
+    assert_same(round(100 * $dm['sanatate']['n'] / $n, 1), $dm['sanatate']['share_pct'], 'sanatate share');
+    assert_same(null, $dm['sanatate']['prev_n'], 'domain prev_n is null with the previous window');
+    foreach ($j['domains'] as $d) {
+        assert_true($d['salary'] === null || ($d['salary']['n'] >= 30 && $d['salary']['median'] > 0), "domain {$d['key']}: a salary needs 30 estimates");
+        assert_true(str_starts_with($d['url'], $base . '/'), "domain {$d['key']}: a site url");
+    }
+
+    // Employer kinds: the site's labels, at most 8 and Altele, the counts add up.
+    assert_true(count($j['employers']) <= 9, 'employers: at most 8 and Altele');
+    assert_same($n, array_sum(array_column($j['employers'], 'n')), 'the employer kinds hold every posting once');
+    foreach ($j['employers'] as $e) {
+        assert_same($e['key'] === 'altele' ? 'Altele' : EMPLOYER_KIND_LABELS[$e['key']], $e['label'], "employer {$e['key']}: the label of the site");
+    }
+    $top = $j['employers'][0];
+    assert_same($one("SELECT COUNT(*) FROM job_postings WHERE $in AND employer_kind = '{$top['key']}'"), $top['n'], 'the first employer kind (SQL)');
+
+    // Salary: null with fewer than 30 estimates; otherwise net, ordered quartiles, a coverage that follows n.
+    if ($j['salary'] !== null) {
+        $s = $j['salary'];
+        assert_same('net', $s['basis'], 'salary basis');
+        assert_true($s['p25'] <= $s['median'] && $s['median'] <= $s['p75'], 'quartiles in order');
+        assert_same(round(100 * $s['n'] / $n, 1), $s['coverage_pct'], 'coverage_pct');
+        assert_same(null, $s['reference'], 'no national reference in the data');
+    }
+    assert_true(count($j['notes']) >= 3, 'notes');
+
+    assert_same($j, api_get($base, '/api/v1/statistici/')[1], 'with and without the trailing slash');
+    api_expect_error($base, '/api/v1/statistici?x=1', 400, 'statistics: an unknown parameter');
+    api_expect_error($base, '/api/v1/statistici', 405, 'statistics: POST', 'POST');
+});
+
 run_suite('the list: filters, q, employer, an empty result', function () use ($base, $ilfov_all, $employer_slug, $total_rows) {
     $total_all = $total_rows;
     $a = api_get($base, '/api/v1/posturi?status=all&judet[]=ilfov')[1];

@@ -430,6 +430,7 @@ function api_dispatch(string $uri, array $get): never {
     if ($path === '') api_index($get);
     if ($path === '/posturi') api_list($get);
     if (preg_match('#^/posturi/(\d{1,12})$#', $path, $m)) api_one((int)$m[1], $get);
+    if ($path === '/statistici') api_statistici($get);
     if ($path === '/descarcare') api_download($get);
     api_error(404, 'adresa nu există în API');
 }
@@ -516,6 +517,180 @@ function api_one(int $id, array $get): never {
         'api_version'   => API_VERSION,
         'data_built_at' => api_data_built_at(),
         'posting'       => api_posting($row, api_events(db(), $id)),
+    ]);
+}
+
+/**
+ * The first month in which the collector saw every posting (brief docs/briefs/2026-12-06-api-statistici.md, version 2).
+ * Evidence, measured on the export of 2026-11-23 (created_at = first sighting, against published_at): the first run was on
+ * 2026-05-27 (4,379 postings, those still listed); no run between 2026-07-07 and 2026-08-02 (postings of 07-09 to 07-14: 10,
+ * against about 60 a day); until 2026-08-25 a posting was first seen up to 20 days after its publication (runs every 1 to 4
+ * days, and the index scan stops early); from 2026-08-26 the first sighting is daily and the lag is 5 days at most. The first
+ * full month after 2026-08-25 is 2026-09. Change this one value when the collector history changes.
+ */
+const API_STATS_COMPLETE_SINCE = '2026-09';
+const API_STATS_WINDOW_DAYS = 90;
+
+/** The p-quantile (0..1) of a sorted list, by linear interpolation, in whole lei. */
+function api_quantile(array $sorted, float $p): int {
+    $n = count($sorted);
+    $pos = $p * ($n - 1);
+    $lo = (int)floor($pos);
+    $hi = min($n - 1, $lo + 1);
+    return (int)round($sorted[$lo] + ($sorted[$hi] - $sorted[$lo]) * ($pos - $lo));
+}
+
+/**
+ * GET /api/v1/statistici: the state as an employer, for the gov2.ro dashboard (brief docs/briefs/2026-12-06-api-statistici.md,
+ * "C, version 2"). Every count is of postings PUBLISHED in a window of 90 days that ends on the build date of the data (not on
+ * the clock), each posting once. `nr_posturi` is never summed (it holds impossible values). The salary is the estimate of the
+ * law in force, turned into net pay with net_from_gross() as the site shows it; see `salary.definition`.
+ */
+function api_statistici(array $get): never {
+    api_params($get, []);
+    $tz = new DateTimeZone('Europe/Bucharest');
+    $origin = site_origin();
+    $built = api_data_built_at();
+    $notes = [];
+    if ($built !== null) {
+        $to = (new DateTimeImmutable($built))->setTimezone($tz)->format('Y-m-d');
+        $notes[] = 'Fereastra se termină la data construirii datelor (' . $to . '), nu la data de azi.';
+    } else {
+        $to = ro_today();
+        $notes[] = 'Baza de date nu are data construirii; fereastra se termină azi (' . $to . ').';
+    }
+    $days = API_STATS_WINDOW_DAYS;
+    $end = new DateTimeImmutable($to, $tz);
+    $from = $end->modify('-' . ($days - 1) . ' days')->format('Y-m-d');
+    $prev_from = $end->modify('-' . (2 * $days - 1) . ' days')->format('Y-m-d');
+    $prev_to = $end->modify('-' . $days . ' days')->format('Y-m-d');
+    $complete = API_STATS_COMPLETE_SINCE;
+    // The window needs every posting published in it, closed ones too. The live database holds the active postings only
+    // (export --active-only), so the counts read history.sqlite (ALERT-BUILDER), which holds every posting with the same
+    // columns. Without that file they fall back to the live database and say so.
+    $src = history_db();
+    if ($src === null) {
+        $src = db();
+        $notes[] = 'Istoricul complet nu este disponibil acum: cifrele numără doar anunțurile active.';
+    }
+
+    $d10 = 'substr(published_at, 1, 10)';
+    $st = $src->prepare("SELECT inf_profession_family AS fam, substr(occ_group, 1, 1) AS cor, employer_kind AS kind,
+            project_hire AS ph, sal_confidence AS conf, sal_min, sal_max
+        FROM job_postings WHERE $d10 >= ? AND $d10 <= ?");
+    $st->execute([$from, $to]);
+    $rows = $st->fetchAll();
+    $total = count($rows);
+    $st = $src->prepare("SELECT COUNT(*) FROM job_postings WHERE $d10 >= ? AND $d10 <= ?");
+    $st->execute([$prev_from, $prev_to]);
+    $prev_n = (int)$st->fetchColumn();
+    // The previous window counts only when the collector saw every posting in all of it.
+    $prev_ok = substr($prev_from, 0, 7) >= $complete;
+    $pct = static fn(int $n): float => $total > 0 ? round(100 * $n / $total, 1) : 0.0;
+
+    // Domains: the professional domains of the landing page (HOME_DOMAINS). Altele is everything that no other domain holds.
+    $dom = [];
+    foreach (HOME_DOMAINS as $d) {
+        $dom[$d['key']] = ['d' => $d, 'n' => 0, 'prev' => 0, 'pay' => []];
+    }
+    $of = static function (?string $fam, ?string $cor) use ($dom): string {
+        foreach ($dom as $k => $x) {
+            $d = $x['d'];
+            if ($k === 'altele' || $d['family'] !== $fam) continue;
+            if (isset($d['cor']) && !in_array((string)$cor, $d['cor'], true)) continue;
+            return $k;
+        }
+        return 'altele';
+    };
+    $pay_all = [];
+    $kinds = [];
+    foreach ($rows as $r) {
+        $k = $of($r['fam'], $r['cor']);
+        $dom[$k]['n']++;
+        $kind = (string)$r['kind'];
+        $kinds[$kind] = ($kinds[$kind] ?? 0) + 1;
+        // The estimate counts when the figure is exact or an interval, and the post is not hired on a project (the site never gives
+        // a project post the grid figure). Gross midpoint to net pay, as the site shows it.
+        if (in_array($r['conf'], ['exact', 'interval'], true) && !(int)$r['ph'] && $r['sal_min'] !== null && $r['sal_max'] !== null) {
+            $v = net_from_gross(((float)$r['sal_min'] + (float)$r['sal_max']) / 2);
+            if ($v > 0) {
+                $dom[$k]['pay'][] = $v;
+                $pay_all[] = $v;
+            }
+        }
+    }
+    $st = $src->prepare("SELECT inf_profession_family AS fam, substr(occ_group, 1, 1) AS cor, COUNT(*) AS n FROM job_postings
+        WHERE $d10 >= ? AND $d10 <= ? GROUP BY 1, 2");
+    $st->execute([$prev_from, $prev_to]);
+    foreach ($st as $r) $dom[$of($r['fam'], $r['cor'])]['prev'] += (int)$r['n'];
+
+    $domains = [];
+    foreach ($dom as $k => $x) {
+        $d = $x['d'];
+        sort($x['pay']);
+        $params = ['family' => [$d['family']]] + (isset($d['cor']) ? ['cor' => $d['cor']] : []);
+        $domains[] = ['key' => $k, 'label' => $d['label'], 'n' => $x['n'], 'share_pct' => $pct($x['n']),
+            'prev_n' => $prev_ok ? $x['prev'] : null,
+            'salary' => count($x['pay']) >= 30 ? ['median' => api_quantile($x['pay'], 0.5), 'n' => count($x['pay'])] : null,
+            'url' => $origin . home_list_url($params)];
+    }
+    usort($domains, fn($a, $b) => ($a['key'] === 'altele') <=> ($b['key'] === 'altele') ?: $b['n'] <=> $a['n'] ?: strcmp($a['key'], $b['key']));
+
+    // Employer kinds: the labels of the site (EMPLOYER_KIND_LABELS); the top 8, and the rest (and "no kind") as Altele.
+    $known = array_filter($kinds, fn($n, $k) => isset(EMPLOYER_KIND_LABELS[$k]), ARRAY_FILTER_USE_BOTH);
+    uksort($known, fn($a, $b) => $known[$b] <=> $known[$a] ?: strcmp($a, $b));
+    $employers = [];
+    foreach (array_slice($known, 0, 8, true) as $k => $n) {
+        $employers[] = ['key' => $k, 'label' => EMPLOYER_KIND_LABELS[$k], 'n' => $n, 'share_pct' => $pct($n)];
+    }
+    $rest = $total - array_sum(array_column($employers, 'n'));
+    if ($rest > 0) $employers[] = ['key' => 'altele', 'label' => 'Altele', 'n' => $rest, 'share_pct' => $pct($rest)];
+
+    // The monthly line: the months from the first complete one, the month of the window end marked partial when it is not over.
+    $last_month = substr($to, 0, 7);
+    $monthly = [];
+    $st = $src->prepare("SELECT substr(published_at, 1, 7) AS m, COUNT(*) AS n FROM job_postings WHERE $d10 <= ? AND substr(published_at, 1, 7) >= ? GROUP BY 1 ORDER BY 1");
+    $st->execute([$to, $complete]);
+    $month_end = $end->modify('last day of this month')->format('Y-m-d');
+    foreach ($st as $r) {
+        $monthly[] = ['month' => $r['m'], 'n' => (int)$r['n'], 'partial' => $r['m'] === $last_month && $to < $month_end];
+    }
+
+    // The salary of the window.
+    sort($pay_all);
+    $npay = count($pay_all);
+    $salary = null;
+    if ($npay >= 30) {
+        $salary = [
+            'basis'      => 'net',
+            'definition' => 'Salariul net lunar estimat pentru un post: mijlocul intervalului de bază brut al legii în vigoare (Legea 153/2017, gradația minimă), transformat în net cu regulile fiscale din 2026, fără persoane în întreținere; posturile angajate pe proiecte europene nu au estimare.',
+            'median'     => api_quantile($pay_all, 0.5),
+            'p25'        => api_quantile($pay_all, 0.25),
+            'p75'        => api_quantile($pay_all, 0.75),
+            'n'          => $npay,
+            'coverage_pct' => $pct($npay),
+            'reference'  => null,
+        ];
+    }
+
+    $notes[] = 'Fiecare cifră numără anunțuri publicate în fereastră, o dată fiecare. Câmpul „număr de posturi” din sursă nu se adună, fiindcă are valori imposibile.';
+    $notes[] = 'Linia lunară începe în ' . $complete . ', prima lună întreagă după ce colectorul a rulat zilnic (din 2026-08-26); lunile dinainte au goluri de colectare.';
+    if (!$prev_ok) $notes[] = 'Variația față de fereastra precedentă lipsește: fereastra precedentă începe înainte de ' . $complete . ', iar colectarea nu era completă.';
+    $notes[] = 'Domeniile și tipurile de angajator vin din clasificarea automată a anunțurilor; „Altele” strânge restul. Adresele domeniilor deschid anunțurile active ale domeniului, nu pe cele din fereastră.';
+    $notes[] = 'Salariul este o estimare din grila legii, nu salariul plătit. Nu există o valoare națională INS pe aceeași bază în datele proiectului.';
+
+    api_respond([
+        'api_version'   => API_VERSION,
+        'data_built_at' => $built,
+        'window'        => ['days' => $days, 'from' => $from, 'to' => $to],
+        'postings'      => ['n' => $total, 'prev_n' => $prev_ok ? $prev_n : null,
+                            'change_pct' => $prev_ok && $prev_n > 0 ? round(100 * ($total - $prev_n) / $prev_n, 1) : null],
+        'active'        => home_count_for([]),
+        'monthly'       => ['complete_since' => $complete, 'points' => $monthly],
+        'domains'       => $domains,
+        'employers'     => $employers,
+        'salary'        => $salary,
+        'notes'         => $notes,
     ]);
 }
 

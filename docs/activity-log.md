@@ -14,6 +14,8 @@
 **Measured** (the layout, Cluj + Bacău, full data)
 - 1280 px: Statistici x 376, Active acum x 832, closed below it. 1920 px: three columns at x 376, 893, 1411. 2560 px: no overflow; the chart stops at 512 px.
 
+- Owner request, added to v4: the months before `HISTORY_COMPLETE_SINCE` (`'2026-09'`, new constant in `inc/alert_builder.php`; the same value as `API_STATS_COMPLETE_SINCE` in api.php on main, which Opus unifies at the merge) have a light band (`sunken`) with the label „colectare incompletă” in both charts, and a second note in the list under the charts. `ab_incomplete_note()` builds the sentence from the constant and the month names.
+
 **Decided**
 - The chart text is capped by the size of the chart (`max-w-lg`, 512 px: at most 1.35 times the base size), not drawn again for each width. Cost of the alternative: a script, or a second SVG.
 - The tiles keep the map order in the DOM (Tab follows the map), so the address bar can show `cluj` before `bacau`. Cost of the alphabetical order: the Tab order would jump across the map.

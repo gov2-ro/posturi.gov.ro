@@ -30,6 +30,11 @@ if (!$hist['available']): ?>
         [$_hs_hs, $_hs_hd] = ab_line_paths($_hs_c['pay']['points'], 'y_hi');
         $_hs_band = ab_band_path($_hs_c['pay']['points']);
         $_hs_axis = static function (array $c) use ($_hs_c): void {
+            // The months before HISTORY_COMPLETE_SINCE: a muted band under the grid, with its label at the top.
+            if ($_hs_c['band']): $b = $_hs_c['band']; ?>
+            <rect x="<?= $b['x'] ?>" y="<?= $b['y'] ?>" width="<?= $b['w'] ?>" height="<?= $b['h'] ?>" class="ab-incomplete" data-ab-incomplete></rect>
+            <text x="<?= $b['x'] + 4 ?>" y="<?= $b['y'] + 17 ?>" class="ab-axis ab-axis-small">colectare incompletă</text>
+<?php       endif;
             foreach ($c['ticks'] as $t): ?>
             <line x1="<?= $_hs_c['x0'] ?>" x2="<?= $_hs_c['x1'] + 4 ?>" y1="<?= $t['y'] ?>" y2="<?= $t['y'] ?>" class="ab-grid"></line>
             <text x="<?= $_hs_c['x0'] - 6 ?>" y="<?= $t['y'] + 4 ?>" text-anchor="end" class="ab-axis"><?= e($t['label']) ?></text>
@@ -113,6 +118,9 @@ if (!$hist['available']): ?>
           </details>
           <ul class="mt-3 max-w-3xl list-disc space-y-1 pl-5 text-sm text-ink-muted" data-ab-notes>
             <li>Istoricul numără anunțurile, nu posturile. Include și anunțurile închise.</li>
+<?php if ($_hs_inc = ab_incomplete_note($hist['months'])): ?>
+            <li data-ab-incomplete-note><?= e($_hs_inc) ?></li>
+<?php endif; ?>
             <li>Salariul este cel anunțat, altfel cel estimat, net lunar. Prima cifră este mediana salariilor de început (fără vechime și gradații). A doua este mediana salariilor maxime ale acelorași anunțuri. Salariul unei persoane depinde de vechime și de grad. Mediana are sens de la <?= (int)AB_SALARY_MIN_FIGURES ?> anunțuri cu salariu în sus.</li>
 <?php if ($hist['q_ignored']): ?>
             <li data-ab-q-note>Istoricul și anunțurile închise nu folosesc cuvintele căutate. Anunțurile active și alerta le folosesc.</li>

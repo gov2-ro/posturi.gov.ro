@@ -15,6 +15,12 @@ require_once __DIR__ . '/v5.php';
 
 /** First month of the history. The months before it are not continuous in the data. */
 const AB_HISTORY_FROM = '2026-05';
+/**
+ * The first month whose postings are all collected: the collection did not run every day before it, so the counts of the
+ * earlier months are lower than the real ones. The same value as `API_STATS_COMPLETE_SINCE` in inc/api.php (main); this branch
+ * does not have it. Opus makes the API use this one constant at the merge.
+ */
+const HISTORY_COMPLETE_SINCE = '2026-09';
 /** Below this many postings in the whole history, the page says "rar" and draws no chart. */
 const AB_RARE_BELOW = 10;
 /** A salary median rests on this many figures or more; below it the page says so. */
@@ -401,6 +407,21 @@ function ab_month_label(string $ym): string {
     return $names[(int)substr($ym, 5, 2)] . ' ' . substr($ym, 0, 4);
 }
 
+/**
+ * The note about the months before HISTORY_COMPLETE_SINCE, or null when every month of $months is complete. The month names
+ * come from the data and the constant, not from a fixed text.
+ *
+ * @param list<array<string,mixed>> $months the months of ab_history()
+ */
+function ab_incomplete_note(array $months): ?string {
+    $bad = array_values(array_filter(array_column($months, 'month'), fn($m) => $m < HISTORY_COMPLETE_SINCE));
+    if (!$bad) return null;
+    [$first, $last] = [ab_month_label($bad[0]), ab_month_label($bad[count($bad) - 1])];
+    if (count($bad) === 1) return "Luna $first este incompletă: colectarea nu rula zilnic atunci, deci numărul anunțurilor este mai mic decât în realitate. Datele sunt complete din " . ab_month_label(HISTORY_COMPLETE_SINCE) . '.';
+    if (substr($first, -4) === substr($last, -4)) $first = substr($first, 0, -5);   // "mai–august 2026"
+    return "Lunile {$first}–{$last} sunt incomplete: colectarea nu rula zilnic atunci, deci numărul anunțurilor este mai mic decât în realitate. Datele sunt complete din " . ab_month_label(HISTORY_COMPLETE_SINCE) . '.';
+}
+
 /** Short month names of the x axis of the charts. */
 const AB_MONTH_SHORT = ['', 'ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -477,7 +498,16 @@ function ab_charts(array $months): array {
                               ['x' => $p['x'] + 7, 'y' => round($ly_lo + 4, 2), 'text' => 'de început']];
         }
     }
-    return ['w' => $w, 'h' => $h, 'x0' => $x0, 'x1' => $x1, 'bot' => $bot, 'xs' => $xs, 'n' => $n, 'pay' => $pay];
+    // The band of the incomplete months: from the left of the first month to the middle between the last incomplete month and
+    // the first complete one (the right edge of the chart when every month is incomplete). Null when every month is complete.
+    $band = null;
+    $k = 0;
+    while ($k < $m && $months[$k]['month'] < HISTORY_COMPLETE_SINCE) $k++;
+    if ($k > 0) {
+        $right = $k < $m ? round(($x($k - 1) + $x($k)) / 2, 2) : $x1 + 4;
+        $band = ['x' => $x0 - 4, 'w' => round($right - ($x0 - 4), 2), 'y' => $top - 6, 'h' => $bot - $top + 6];
+    }
+    return ['w' => $w, 'h' => $h, 'x0' => $x0, 'x1' => $x1, 'bot' => $bot, 'xs' => $xs, 'n' => $n, 'pay' => $pay, 'band' => $band];
 }
 
 /**

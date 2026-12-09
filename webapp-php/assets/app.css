@@ -696,6 +696,7 @@
    direct label, not a legend. The current month (partial) has a hollow point and a dashed last segment. Text is in the box
    units: the box is 380 wide, so on a phone (320 px) a 12-unit label is about 10 px. */
 @layer components {
+  .ab-incomplete { fill: rgb(var(--c-sunken)); }
   .ab-grid { stroke: rgb(var(--c-line)); stroke-width: 1; }
   .ab-axis { fill: rgb(var(--c-ink-muted)); font-size: 12px; }
   .ab-axis-small { font-size: 10px; }

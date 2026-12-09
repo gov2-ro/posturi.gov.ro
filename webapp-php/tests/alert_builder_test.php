@@ -462,6 +462,31 @@ run_suite('the county tiles: 42 checkboxes judet[], the slugs of the home map, t
     assert_same(1, xp($b4)->query('//form[@data-ab-form]//input[@type="hidden"][@name="judet[]"][@value="nu-exista"]')->length, 'an unknown value is kept');
 });
 
+run_suite('the months before HISTORY_COMPLETE_SINCE: a band in both charts and a note; none when every month is complete', function () use ($base) {
+    assert_same('2026-09', HISTORY_COMPLETE_SINCE, 'the constant');
+    [, $b] = http_page($base, '/alerte/nou/?has_salary=1');
+    $x = xp($b);
+    assert_same(2, $x->query('//svg[@data-ab-chart]//rect[@data-ab-incomplete]')->length, 'a band in each chart');
+    assert_same(2, $x->query('//svg[@data-ab-chart]//text[text()="colectare incompletă"]')->length, 'its label, in each chart');
+    $note = $x->query('//li[@data-ab-incomplete-note]');
+    assert_same(1, $note->length, 'the note');
+    assert_same('Lunile mai–august 2026 sunt incomplete: colectarea nu rula zilnic atunci, deci numărul anunțurilor este mai mic decât în realitate. Datele sunt complete din septembrie 2026.', trim($note->item(0)->textContent), 'the sentence, from the constants');
+    $items = $x->query('//ul[@data-ab-notes]/li');
+    assert_true(str_contains($items->item(1)->textContent, 'sunt incomplete'), 'the note is the second item');
+    [, $f] = http_page($base, '/istoric/?has_salary=1');
+    assert_same(2, xp($f)->query('//rect[@data-ab-incomplete]')->length, 'the fragment of the list shows it too');
+    // Every month complete: no band, no note.
+    $mk = fn(string $m) => ['month' => $m, 'n' => 5, 'figures' => 5, 'net' => 3000, 'net_hi' => 3500, 'partial' => false];
+    $all_ok = [$mk('2026-09'), $mk('2026-10'), $mk('2026-11')];
+    assert_same(null, ab_incomplete_note($all_ok), 'no note');
+    assert_same(null, ab_charts($all_ok)['band'], 'no band');
+    $mixed = [$mk('2026-08'), $mk('2026-09'), $mk('2026-10')];
+    assert_same('Luna august 2026 este incompletă: colectarea nu rula zilnic atunci, deci numărul anunțurilor este mai mic decât în realitate. Datele sunt complete din septembrie 2026.', ab_incomplete_note($mixed), 'one month');
+    $band = ab_charts($mixed)['band'];
+    assert_true($band !== null && $band['w'] > 0, 'a band for the months before');
+    assert_true(ab_charts([$mk('2026-07'), $mk('2026-08')])['band']['w'] > 100, 'every month incomplete: the band covers the chart');
+});
+
 run_suite('the follow block: one row, the calendar menu, "Cum să mă abonez?" closed', function () use ($base) {
     [, $b] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj');
     $x = xp($b);

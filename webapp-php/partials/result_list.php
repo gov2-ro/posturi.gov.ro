@@ -258,6 +258,10 @@ require __DIR__ . '/occupation_chips.php'; ?>
   <div class="py-12 text-center">
     <div class="mb-3 font-display text-4xl italic text-ink-muted">—</div>
     <p class="text-sm text-ink-muted">Niciun anunț nu corespunde filtrelor selectate.</p>
+<?php require_once __DIR__ . '/../inc/alert_builder.php';
+      if (($_builder = ab_url_for($_GET)) !== null): ?>
+    <p class="mt-4"><a href="<?= e($_builder) ?>" class="g2-btn" data-empty-builder>Urmărește căutarea</a></p>
+<?php endif; ?>
 
     <?php if (!empty($relaxations)): ?>
       <p class="mt-6 text-xs uppercase tracking-widest text-ink-muted">Încearcă fără</p>

@@ -200,6 +200,17 @@ function ab_filters(array $valid): array {
     return $keep;
 }
 
+/**
+ * The address of the builder for a list search, or null when the builder cannot show the same search: no filter, or a
+ * filter that it does not offer (AB_LEFT_OUT: a status, a date, an employer).
+ */
+function ab_url_for(array $get): ?string {
+    $valid = clean_query(array_intersect_key($get, array_flip(array_merge(QUERY_SCALARS, MULTI_PARAMS, QUERY_FACETS))));
+    $kept = ab_filters($valid);
+    $lost = array_diff_key($valid, $kept, array_flip(['page', 'sort', 'title', 'skill_mode']));
+    return $kept && !$lost ? '/alerte/nou/?' . search_key($kept) : null;
+}
+
 /** The months of the history, from AB_HISTORY_FROM to the month of $today (Y-m-d), oldest first. */
 function ab_months(string $today): array {
     $out = [];
@@ -301,14 +312,15 @@ function ab_past(array $params): array {
 /**
  * home_combos(), kept in a file in the temp directory for as long as the database file does not change. The list
  * runs about ten count queries (0.2 s on the full export), and the builder asks for it on every change of a filter.
- * The key is the path, the size and the time of the database; a new export gives a new file. A missing or unwritable
+ * The key is the path, the size and the time of the database, and the time of helpers.php (home_combos()); a new export
+ * or a new release gives a new file. A missing or unwritable
  * temp directory only costs the queries.
  */
 function ab_combos(): array {
     static $mem = null;
     if ($mem !== null) return $mem;
     $db = getenv('POSTURI_DB') ?: __DIR__ . '/../posturi.sqlite';
-    $file = sys_get_temp_dir() . '/posturi-combos-' . md5($db . '|' . (string)@filemtime($db) . '|' . (string)@filesize($db)) . '.json';
+    $file = sys_get_temp_dir() . '/posturi-combos-' . md5($db . '|' . (string)@filemtime($db) . '|' . (string)@filesize($db) . '|' . (string)@filemtime(__DIR__ . '/../helpers.php')) . '.json';
     $j = is_file($file) ? json_decode((string)@file_get_contents($file), true) : null;
     if (!is_array($j)) {
         $j = home_combos();

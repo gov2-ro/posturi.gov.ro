@@ -2,6 +2,13 @@
 
 ## 2026
 
+### 2026-12-10 — „Telemuncă” example; a search with no result opens the builder (Opus)
+
+**Done:** „Telemuncă” is the first ready-made search on the home page and in the examples of the builder, also with (0). A list search that opens with 0 results redirects (302, no-store) to `/alerte/nou/` with the same filters; the builder says to follow the search. On `/salvate/` the link to the builder is a button, „Abonează-te la o căutare, adaugă o alertă”.
+**Decided:** The redirect applies to a page load only. Three cases stay on the list: a filter change on the list (a jump away while the reader still picks filters), a text search (the history does not use the words, so the builder would show unrelated postings), and a filter that the builder lacks (a status, a date, an employer). The empty list now has a button „Urmărește căutarea” to the builder when the builder can show the search. Cost: the chips „Încearcă fără” do not show after a redirect.
+**Hard:** The examples are cached in a temp file by the database time, so a release would keep the old list until the next export. The cache key now has the time of `helpers.php`.
+**Measured:** copy of 2026-11-23: 5 telework postings since May 2026, all closed. PHP tests pass; Playwright 1123 passed, 68 skipped.
+
 ### 2026-12-10 — „Funcție” options repeated; the consent text moved into the toggle (Opus)
 
 **Done:** The filter „Funcție” showed the same names twice, in the builder and on the list. `JOB_LEVEL_LABELS` had the old keys `executie` and `conducere`; the source stores the phrases, so those options matched nothing. The keys are now the stored values. `validated_query()` replaces the old keys, so a saved search or alert that has one works again. A posting with two levels („Funcții de conducere,Funcții de execuție”) now counts and matches under each. The consent text of the email form is in „Cum să mă abonez?” (owner), and also on the confirmation page.

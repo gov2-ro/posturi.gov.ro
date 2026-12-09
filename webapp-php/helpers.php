@@ -3376,6 +3376,11 @@ function home_all_link_text(int $n): string {
  */
 function home_combos(): array {
     $combos = [
+        // First, and the only search that stays with 0 results (owner, 2026-12-10): telework postings are rare, and the link
+        // leads to the builder, where the reader can follow the search.
+        ['title' => 'Telemuncă',
+         'params' => ['remote' => '1'],
+         'tags' => ['telemuncă'], 'min' => 0],
         ['title' => 'Peste 5.000 lei net, în afara sectorului medical',
          // Two exclusions (2026-11-18): about half of the v4 postings have no ISCED field, so `isced_not` alone kept 12 posts of
          // doctors; the professional domain (`family`, filled for every posting) drops them. Both: 46 postings, none medical.

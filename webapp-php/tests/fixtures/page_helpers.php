@@ -36,7 +36,9 @@ function paren_number(string $text): int {
 
 /** How many postings a list URL shows (the count above the results). */
 function list_count(string $base, string $href): int {
-    [, $body] = http_page($base, $href);
+    [$status, $body, $headers] = http_page($base, $href);
+    // A search with no result goes to the builder (pages/list.php).
+    if ($status === 302 && str_starts_with($headers['location'] ?? '', '/alerte/nou/?')) return 0;
     if (preg_match('#<span class="font-mono font-medium text-ink">([\d.]+)</span>\s*anun#u', $body, $m)) return (int)str_replace('.', '', $m[1]);
     // An empty result has no such count: the status line says "0 anunțuri găsite".
     return preg_match('#id="results-status"[^>]*>0 anun#u', $body) ? 0 : -1;

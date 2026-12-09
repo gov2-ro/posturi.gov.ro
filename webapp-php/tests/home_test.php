@@ -258,7 +258,7 @@ run_suite('each count on the page equals the number of results of its link', fun
         assert_same("\u{a0}", mb_substr($x->query('.//*[@data-example-count]', $li)->item(0)->textContent, 0, 1), 'a no-break space before the example count');
         assert_same('', trim($x->query('.//h3', $li)->item(0)->getAttribute('class'), 'py-0.5 '), 'the title is not a flex row');
     }
-    assert_same(6, $cards->length, 'the enriched fixture has all six ready-made searches');
+    assert_same(7, $cards->length, 'the enriched fixture has all seven ready-made searches');
     assert_true($checked > 15, "checked $checked links");
     // The link to /posturi/ and the first figure.
     $total = list_count($base, '/posturi/');
@@ -291,6 +291,7 @@ run_suite('every ready-made search and chip link is the canonical URL', function
     assert_same(1, $x->query('.//h3//svg', $th)->length, 'the themed card has the icon of the theme');
     $hrefs = array_map(fn($a) => $a->getAttribute('href'), iterator_to_array($x->query('//li[@data-home-example]//a')));
     assert_same([
+        '/?remote=1',   // first, also with 0 results
         '/?family_not%5B%5D=s%C4%83n%C4%83tate&isced_not%5B%5D=09_sanatate_asistenta_sociala&salary_bucket%5B%5D=net-peste-5000',
         // '/?salary_bucket=net-peste-7000' (Peste 7.000 lei net): no fixture posting, so the card is not on the page.
         '/?funding%5B%5D=fonduri_europene&funding%5B%5D=pnrr&salary_bucket%5B%5D=net-3000-4000&schedule%5B%5D=norma_partiala',
@@ -332,14 +333,20 @@ run_suite('an item with count 0 is not on the page', function () use ($base) {
     foreach ($x->query('//section[@aria-labelledby="h-start"]//*[@data-home-count]') as $c) {
         assert_true(lead_number($c->textContent) > 0, 'chip count > 0');
     }
+    // The exception: telework stays first, also with 0 results.
+    $tele = $x->query('//li[@data-home-example]')->item(0);
+    assert_same('/?remote=1', $x->query('.//a', $tele)->item(0)->getAttribute('href'), 'Telemuncă is the first ready-made search');
     // The base fixture has no management posting, no Hungarian posting, no salary above 5.000 net.
     $bare = home_db('bare', 12, false);
+    (new PDO('sqlite:' . $bare))->exec('UPDATE job_postings SET inf_remote_eligible = 0');
     $s2 = start_fixture_server($bare);
     [, $h2] = http_page($s2['base'], '/');
     assert_not_contains('Func%C8%9Bii%20de%20conducere', $h2, 'no card and no chip for management when it counts 0');
     assert_not_contains('lang%5B%5D=hu', $h2, 'no Hungarian card when it counts 0');
     assert_not_contains('salary_bucket=net-peste-5000', $h2, 'no high-salary card or chip when it counts 0');
-    assert_not_contains('Telemuncă', $h2, 'no Telemuncă');
+    $t2 = xp($h2)->query('//li[@data-home-example][.//a[@href="/?remote=1"]]')->item(0);
+    assert_true($t2 !== null, 'Telemuncă stays when it counts 0');
+    assert_same(0, paren_number(xp($h2)->query('//li[@data-home-example][.//a[@href="/?remote=1"]]//*[@data-example-count]')->item(0)->textContent), 'its count is (0)');
     assert_not_contains('Funcție publică', $h2, 'no Funcție publică');
     stop_fixture_server($s2, $bare);
 });

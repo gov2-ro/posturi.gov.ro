@@ -40,10 +40,10 @@ require __DIR__ . '/../inc/header.php';
   <?php /* ALERT-BUILDER-V3: a reader with no saved search and no followed employer gets a clear way to the builder (the script
      shows the box and hides the plain link). A reader with some keeps the plain link. Without script: the plain link. */ ?>
   <div data-ab-cta hidden class="mt-4 max-w-2xl border border-gov bg-surface px-4 py-3">
-    <p class="text-base font-semibold text-ink"><a href="/alerte/nou/" class="text-gov underline">Construiește o căutare și primește anunțurile noi</a></p>
-    <p class="mt-1 text-sm text-ink-muted">Alegi filtrele, vezi istoricul căutării, apoi o urmărești: pe email, în calendar sau cu RSS.</p>
+    <p><a href="/alerte/nou/" class="g2-btn">Abonează-te la o căutare, adaugă o alertă</a></p>
+    <p class="mt-3 text-sm text-ink-muted">Alegi filtrele, vezi istoricul căutării, apoi o urmărești: pe email, în calendar sau cu RSS.</p>
   </div>
-  <p data-ab-plain class="mt-3 text-sm"><a href="/alerte/nou/" class="text-gov underline">Construiește o căutare</a></p>
+  <p data-ab-plain class="mt-4"><a href="/alerte/nou/" class="g2-btn">Abonează-te la o căutare, adaugă o alertă</a></p>
 
   <nav aria-label="Vedere" class="mt-5 flex flex-wrap gap-1 border-b border-line text-sm">
     <a data-view-tab="flux" href="/salvate/" class="<?= $tab ?>"<?= $view === 'flux' ? ' aria-current="page"' : '' ?>>Flux</a>
@@ -103,7 +103,7 @@ require __DIR__ . '/../inc/header.php';
       <h2 id="alerts-block-title" class="font-display text-base font-semibold italic text-ink">Alerte pe email</h2>
       <p class="mt-1 text-sm text-ink-muted">Primești pe email posturile noi dintr-o căutare salvată sau de la un angajator urmărit, o dată la 3 zile.</p>
       <a href="/alerte/" class="inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline">Gestionează alertele</a>
-      <a href="/alerte/nou/" class="ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline" data-ab-link>Construiește o căutare</a>
+      <a href="/alerte/nou/" class="ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline" data-ab-link>Abonează-te la o căutare, adaugă o alertă</a>
     </section>
 
     <?php /* UX-15: the „Căutări salvate” section. static/searches.js fills it from `posturi.searches.v1`. */ ?>

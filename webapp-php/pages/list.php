@@ -102,6 +102,21 @@ $stmt = db()->prepare($count_sql);
 $stmt->execute($b);
 $total_count = (int)$stmt->fetchColumn();
 
+// A search that opens with no result goes to the builder: follow the search, see its history. Not a text search (the
+// history does not use the words), and not a filter change on the list (the fragment shows the empty state and the link).
+if (!$is_htmx && $total_count === 0 && $q === '') {
+    require_once __DIR__ . '/../inc/alert_builder.php';
+    if (($_builder = ab_url_for($_GET)) !== null) {
+        header('Cache-Control: no-store');
+        header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+        // htmx restores a page from its history with a request of its own: a redirect would put the builder under the list's URL.
+        if (empty($_SERVER['HTTP_HX_REQUEST'])) {
+            header('Location: ' . $_builder, true, 302);
+            exit;
+        }
+    }
+}
+
 $num_pages = max(1, (int)ceil($total_count / $PAGE_SIZE));
 $page = min($page, $num_pages);
 $offset = ($page - 1) * $PAGE_SIZE;

@@ -415,10 +415,12 @@ foreach ($shapes as $label => $file) {
         });
     }
     run_suite("every route renders against $label", function () use ($srv, $paths) {
-        $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'follow_location' => 0]]);
+        // Redirects are followed: a search with no result goes to the builder, which must render on an old export too.
+        $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'follow_location' => 1]]);
         foreach ($paths as $p) {
             $body = (string)@file_get_contents($srv['base'] . $p, false, $ctx);
-            preg_match('#^HTTP/\S+\s+(\d+)#', $http_response_header[0] ?? '', $m);
+            $st = array_values(preg_grep('#^HTTP/#', $http_response_header ?? []));
+            preg_match('#^HTTP/\S+\s+(\d+)#', end($st) ?: '', $m);
             assert_same(200, (int)($m[1] ?? 0), "$p status");
             assert_not_contains('Fatal error', $body, "$p body");
             assert_not_contains('no such column', $body, "$p body");

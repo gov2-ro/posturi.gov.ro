@@ -110,7 +110,7 @@ test('/salvate/: a call to action with no saved search, one plain link with one'
   await page.goto('/salvate/');
   const cta = page.locator('[data-ab-cta]');
   await expect(cta).toBeVisible();
-  await expect(cta.locator('a')).toHaveText('Construiește o căutare și primește anunțurile noi');
+  await expect(cta.locator('a')).toHaveText('Abonează-te la o căutare, adaugă o alertă');
   await expect(cta.locator('a')).toHaveAttribute('href', '/alerte/nou/');
   await expect(page.locator('[data-ab-plain]')).toBeHidden();
   await setup(page, { searches: true });

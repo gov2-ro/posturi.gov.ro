@@ -80,7 +80,7 @@ run_suite('"Căutare prin URL": at most 10 parameters, each a key that build_fil
         assert_same(1, preg_match("/\\\$p\\['" . $name . "'\\]|'" . $name . "'\\s*=>/", $fn), "$name is read by build_filters()");
         assert_true(str_starts_with($url, $base . '/?'), "$name: the example is a URL of the site");
         [$st] = http_page($base, substr($url, strlen($base)));
-        assert_true(in_array($st, [200, 301], true), "$name: the example answers (got $st)");
+        assert_true(in_array($st, [200, 301, 302], true), "$name: the example answers (got $st)");
     }
     // An example with a value narrows the list (status=soon and a county are not the whole list).
     $all = list_count($base, '/posturi/');

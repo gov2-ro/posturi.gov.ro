@@ -358,6 +358,23 @@ run_suite('/alerte/nou/: bad input', function () use ($base) {
     assert_contains('niciun anunț activ', $b3, 'it matches nothing');
 });
 
+run_suite('a search with no result goes to the builder', function () use ($base) {
+    [$s, , $h] = http_page($base, '/?regime%5B%5D=militara&sort=salary');
+    assert_same(302, $s, 'no result: a redirect');
+    assert_contains('/alerte/nou/?regime%5B%5D=militara', json_encode($h, JSON_UNESCAPED_SLASHES), 'to the builder, with the filters');
+    foreach (['a text search' => 'q=zzqqxx', 'a status that the builder lacks' => 'regime%5B%5D=militara&status=closed',
+              'a filter that the builder lacks' => 'regime%5B%5D=militara&published=2020-01-01'] as $what => $qs) {
+        assert_same(200, http_page($base, '/?' . $qs)[0], "$what stays on the list");
+    }
+    assert_same(200, http_page($base, '/?regime%5B%5D=bulk_a')[0], 'a search with results stays on the list');
+    [$sf, $frag] = http_page($base, '/?regime%5B%5D=militara&org.htmx.cache-buster=results');
+    assert_same(200, $sf, 'a filter change on the list does not leave the list');
+    assert_contains('href="/alerte/nou/?regime%5B%5D=militara" class="g2-btn" data-empty-builder', $frag, 'its empty state links to the builder');
+    [, $q] = http_page($base, '/?q=zzqqxx');
+    assert_contains('href="/alerte/nou/?q=zzqqxx"', $q, 'a text search too');
+    assert_contains('ca să afli când apare unul', http_page($base, '/alerte/nou/?regime%5B%5D=militara')[1], 'the builder says why to follow');
+});
+
 run_suite('the links to the builder', function () use ($base) {
     [, $home] = http_page($base, '/alerte/');
     assert_contains('href="/alerte/nou/"', $home, '/alerte/');
@@ -370,7 +387,7 @@ run_suite('the links to the builder', function () use ($base) {
     assert_contains('Construiește-ți propria căutare și urmărește-o', $home_page = http_page($base, '/')[1], 'the home page');
     assert_same(1, xp($home_page)->query('//*[@data-home-build-link]/a[@href="/alerte/nou/"]')->length, 'one line under the ready-made searches');
     assert_same(1, xp($saved)->query('//*[@data-ab-cta]/p/a[@href="/alerte/nou/"]')->length, '/salvate/: the call to action (the script shows it when the reader has no key)');
-    assert_contains('Construiește o căutare și primește anunțurile noi', $saved, 'its text');
+    assert_contains('Abonează-te la o căutare, adaugă o alertă', $saved, 'its text');
     assert_same(1, xp($saved)->query('//*[@data-ab-plain]/a[@href="/alerte/nou/"]')->length, '/salvate/: the plain link');
     assert_same(1, xp($list)->query('//*[@data-ab-history]/a[@href="/alerte/nou/"]')->length, 'the follow block of the list: the history of this search');
     assert_contains('Vezi istoricul acestei căutări', $list, 'its text');
@@ -436,13 +453,13 @@ run_suite('/istoric/: no filter, an invalid query', function () use ($base) {
 });
 
 run_suite('the list: the closed panel of the history, only for a search with a filter', function () use ($base) {
-    [, $b] = http_page($base, '/?judet%5B%5D=cluj&regime%5B%5D=militara&sort=new');
+    [, $b] = http_page($base, '/?judet%5B%5D=cluj&regime%5B%5D=bulk_a&sort=new');
     $x = xp($b);
     $d = $x->query('//details[@data-hist-panel]');
     assert_same(1, $d->length, 'one panel');
     assert_same('', (string)$d->item(0)->getAttribute('open'), 'closed');
-    assert_same('/istoric/?judet%5B%5D=cluj&regime%5B%5D=militara', $d->item(0)->getAttribute('hx-get'), 'the fragment URL is the key, without sort');
-    assert_same(1, $x->query('//details[@data-hist-panel]//a[@data-hist-link and @href="/alerte/nou/?judet%5B%5D=cluj&regime%5B%5D=militara"]')->length, 'the link without JavaScript');
+    assert_same('/istoric/?judet%5B%5D=cluj&regime%5B%5D=bulk_a', $d->item(0)->getAttribute('hx-get'), 'the fragment URL is the key, without sort');
+    assert_same(1, $x->query('//details[@data-hist-panel]//a[@data-hist-link and @href="/alerte/nou/?judet%5B%5D=cluj&regime%5B%5D=bulk_a"]')->length, 'the link without JavaScript');
     assert_not_contains('data-ab-chart', $b, 'no chart before opening');
     foreach (['/posturi/', '/?q=spital', '/?status=closed'] as $u) {
         [, $n] = http_page($base, $u);

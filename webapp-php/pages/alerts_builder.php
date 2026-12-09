@@ -116,7 +116,7 @@ if ($frag === ''):
 <?php if ($active === null): ?>
           Nu am putut număra anunțurile active acum.
 <?php elseif ($active === 0): ?>
-          Azi: <strong>niciun anunț activ</strong>.
+          Azi: <strong>niciun anunț activ</strong>. Urmărește căutarea ca să afli când apare unul.
 <?php else: ?>
           Azi: <strong><?= e($plural($active, 'anunț activ', 'anunțuri active')) ?></strong>.
 <?php endif; ?>

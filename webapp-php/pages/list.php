@@ -225,7 +225,7 @@ timing_mark('f-judet');
 // job_type (Contract covers it, finer), the text-derived grade and work type,
 // the EQF number (Nivel de studii says it in words), exam stages, and the
 // pipeline diagnostics (anomalies, structured-or-not).
-$level_options    = get_facet('job_level',            'levels');
+$level_options    = job_level_options(get_facet('job_level', 'levels'));
 $cat_options      = get_facet('categorie',            'categories');
 $emp_cat_options  = get_facet('employer_category',    'employer_cats',  20);
 
@@ -252,7 +252,6 @@ timing_mark('f-basic');
 // Romanian labels for the enum-valued facets (values and URLs are untouched; an
 // unfamiliar value keeps its raw spelling so it stays visible, not guessed at).
 foreach ($family_options    as &$o) { $o['label'] = family_label((string)$o['val']); } unset($o);
-foreach ($level_options     as &$o) { $o['label'] = job_level_label((string)$o['val']); } unset($o);
 foreach ($studies_options   as &$o) { $o['label'] = STUDIES_LABELS[$o['val']] ?? $o['val']; $o['not_label'] = studies_not_label((string)$o['val']); } unset($o);
 
 // Status counts — one pass instead of three

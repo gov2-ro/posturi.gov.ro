@@ -79,7 +79,7 @@ function build_checklist_fixture(string $path, string $variant = 'a'): void {
         judet_slug, locality, published_at, expires_at, job_level, job_type, categorie, body_markdown, detail_content_hash,
         schema_json, schema_source_revision, schema_prompt_version, data_limita_depunere, apply_deadline, deadline_source,
         application_status) VALUES (?, ?, ?, 1, 'Spitalul Clinic Județean Cluj', 1, 'Cluj', 'cluj', 'Cluj-Napoca',
-        '2026-09-30 09:00:00', ?, 'executie', 'Permanent', 'Personal contractual', ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        '2026-09-30 09:00:00', ?, 'Funcții de execuție', 'Permanent', 'Personal contractual', ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     $cal = $db->prepare('INSERT INTO calendar_events (posting_id, eveniment, data, ora) VALUES (?, ?, ?, ?)');
     $fts = $db->prepare('INSERT INTO job_postings_fts (rowid, title, employer_name, judet_name, body_text) VALUES (?, ?, ?, ?, ?)');
     foreach ($postings as $id => $x) {

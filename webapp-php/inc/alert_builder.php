@@ -92,7 +92,7 @@ function ab_groups(): array {
         ['param' => 'isced', 'label' => 'Domeniu de studii', 'kind' => 'check', 'vocab' => ISCED_FIELD_LABELS],
         ['param' => 'exp_level', 'label' => 'Experiență minimă', 'kind' => 'check', 'vocab' => $exp],
         ['param' => 'interes', 'label' => 'Posturi interesante', 'kind' => 'check', 'vocab' => $interes],
-        ['param' => 'level', 'label' => 'Funcție', 'kind' => 'check', 'vocab' => JOB_LEVEL_LABELS, 'col' => 'job_level'],
+        ['param' => 'level', 'label' => 'Funcție', 'kind' => 'check', 'vocab' => JOB_LEVEL_LABELS],
         ['param' => 'regime', 'label' => 'Tip funcție', 'kind' => 'check', 'vocab' => JOB_REGIME_LABELS, 'col' => 'job_regime'],
         ['param' => 'duration', 'label' => 'Contract', 'kind' => 'check', 'vocab' => CONTRACT_DURATION_LABELS, 'col' => 'v3_contract_duration'],
         ['param' => 'schedule', 'label' => 'Program de lucru', 'kind' => 'check', 'vocab' => SCHEDULE_LABELS, 'col' => 'v3_schedule'],

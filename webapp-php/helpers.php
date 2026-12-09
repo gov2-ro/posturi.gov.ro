@@ -1132,15 +1132,39 @@ function studies_not_label(string $level): string {
     return 'Fără ' . $name . ($level === 'doctorat' || !in_array($level, STUDIES_ORDER, true) ? '' : ' și peste');
 }
 
-/** Legacy source/inferred classification labels. The live source already sends
- *  Romanian phrases ("Funcții de execuție"); these cover the snake/ASCII spellings
- *  older exports and fixtures carry. Unfamiliar values are shown as-is. */
+/** The values of `job_level`, as the source spells them: the options of the filter „Funcție”.
+ *  A key must be a stored value, or the option matches nothing. Unfamiliar values are shown as-is. */
 const JOB_LEVEL_LABELS = [
+    'Funcții de execuție'       => 'Funcții de execuție',
+    'Funcții de conducere'      => 'Funcții de conducere',
+    'Înalți funcționari publici' => 'Înalți funcționari publici',
+];
+
+/** Old spellings in saved URLs and alerts. validated_query() replaces them: no posting holds them. */
+const JOB_LEVEL_ALIASES = [
     'executie'  => 'Funcții de execuție',
     'conducere' => 'Funcții de conducere',
 ];
 
-function job_level_label(string $v): string { return JOB_LEVEL_LABELS[$v] ?? $v; }
+function job_level_label(string $v): string { return JOB_LEVEL_ALIASES[$v] ?? $v; }
+
+/**
+ * The counts of `job_level` as facet options. A posting with posts of two levels holds both, with a comma
+ * ("Funcții de conducere,Funcții de execuție"): it counts under each, as build_filters() matches it.
+ *
+ * @param list<array{val:string,cnt:int}> $rows facet_counts() of job_level
+ * @return list<array{val:string,label:string,cnt:int}> most frequent first
+ */
+function job_level_options(array $rows): array {
+    $n = [];
+    foreach ($rows as $r) {
+        foreach (explode(',', (string)$r['val']) as $v) $n[$v] = ($n[$v] ?? 0) + (int)$r['cnt'];
+    }
+    arsort($n);
+    $out = [];
+    foreach ($n as $v => $cnt) $out[] = ['val' => (string)$v, 'label' => job_level_label((string)$v), 'cnt' => $cnt];
+    return $out;
+}
 
 /** Profession family as a visible label: first letter upper-cased, underscores
  *  read as spaces. The value itself (and the URL) is untouched. */
@@ -2796,8 +2820,8 @@ function build_filters(array $p, bool $exclude_key = false, string $excl = ''): 
         $binds[] = $published;
     }
     if ($levels && $excl !== 'levels') {
-        $ph = implode(',', array_fill(0, count($levels), '?'));
-        $where[] = "j.job_level IN ($ph)";
+        // A posting can hold two levels, with a comma: see job_level_options().
+        $where[] = '(' . implode(' OR ', array_fill(0, count($levels), "instr(',' || j.job_level || ',', ',' || ? || ',') > 0")) . ')';
         array_push($binds, ...$levels);
     }
     if ($types && $excl !== 'types') {
@@ -3367,7 +3391,7 @@ function home_combos(): array {
          'params' => ['exp_level' => ['fara']],
          'tags' => ['fără experiență']],
         ['title' => 'Funcții de conducere',
-         // The value of the facet "Funcție" for management, as the source spells it (JOB_LEVEL_LABELS maps the legacy 'conducere').
+         // The value of the facet "Funcție" for management, as the source spells it.
          'params' => ['level' => ['Funcții de conducere']],
          'tags' => ['conducere']],
         ['title' => 'Proiecte cu fonduri europene, pe perioadă determinată',

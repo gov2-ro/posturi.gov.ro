@@ -87,6 +87,24 @@ run_suite('the builder covers every parameter of the list', function () {
     foreach (INTERES_PHASE_B as $v) assert_true(!isset($interes[$v]), "the phase B value $v needs the anomaly tables: not offered");
 });
 
+run_suite('no group offers one label twice, and a posting with two levels matches both', function () {
+    foreach (ab_groups() as $g) {
+        if ($g['kind'] !== 'check') continue;
+        $labels = array_column(ab_options($g), 'label');
+        assert_same(array_values(array_unique($labels)), $labels, $g['param'] . ': each label once');
+    }
+    assert_same([['Funcții de execuție', 14], ['Funcții de conducere', 5]],
+        array_map(fn($o) => [$o['val'], $o['cnt']], job_level_options([['val' => 'Funcții de execuție', 'cnt' => 12],
+            ['val' => 'Funcții de conducere', 'cnt' => 3], ['val' => 'Funcții de conducere,Funcții de execuție', 'cnt' => 2]])), 'list counts');
+    assert_same(['Funcții de execuție'], validated_query(['level' => ['executie', 'Funcții de execuție']])[0]['level'], 'the old spelling');
+    $pdo = new PDO('sqlite::memory:');
+    $pdo->exec("CREATE TABLE j (job_level TEXT); INSERT INTO j VALUES ('Funcții de conducere,Funcții de execuție'), ('Funcții de execuție'), ('')");
+    $f = build_filters(['level' => ['Funcții de conducere'], 'status' => 'all']);
+    $st = $pdo->prepare('SELECT COUNT(*) FROM j WHERE ' . implode(' AND ', $f['where']));
+    $st->execute($f['binds']);
+    assert_same(1, (int)$st->fetchColumn(), 'the combined value matches one of its levels');
+});
+
 run_suite('history_db() answers null for a missing file, and a file that is not a database', function () {
     $code = 'require %s; require %s; var_dump(history_db());';
     $run = function (string $path) use ($code): string {
@@ -501,7 +519,8 @@ run_suite('the follow block: one row, the calendar menu, "Cum să mă abonez?" c
     assert_false($cal->item(0)->hasAttribute('open'), 'closed');
     assert_same(3, $x->query('//details[@data-follow-calendar]//a')->length, 'Google, Apple/Outlook, the .ics link');
     assert_same(1, $x->query('//form[@data-follow-email]')->length, 'the email form');
-    assert_contains('Prin abonare ești de acord', $x->query('//form[@data-follow-email]')->item(0)->textContent, 'the consent text is with the form');
+    assert_contains('Prin abonare ești de acord', $help->item(0)->textContent, 'the consent text is in the toggle');
+    assert_not_contains('Prin abonare', $x->query('//form[@data-follow-email]')->item(0)->textContent, 'and not under the form');
     assert_same(0, $x->query('//*[@data-follow-email-soon]')->length, 'alerts are on: no "în curând"');
 });
 

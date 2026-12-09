@@ -2,8 +2,8 @@
 /**
  * The subscription block "Urmărește": the three feeds, the calendar and the email form (UX-04-FEEDS, UX-14).
  * One partial for two pages. ALERT-BUILDER-V4: compact. One row (it wraps on a narrow screen): Salvează · RSS · Atom · Calendar
- * (a small menu) · Email (inline form, or "în curând" when the alerts are off) · „Cum să mă abonez?” (closed; the help
- * and the three notes). The consent text stays with the form.
+ * (a small menu) · Email (inline form, or "în curând" when the alerts are off) · „Cum să mă abonez?” (closed; the help,
+ * the consent text of the email and the three notes).
  *
  *   The list (pages/list.php): the default. Hidden or in the dialog for a search (the script of the list).
  *   The builder (pages/alerts_builder.php, ALERT-BUILDER-UI): $follow_here = true. The block is open in the page,
@@ -80,7 +80,8 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
 <?php if ($follow_email): ?>
         <?php /* UX-14 email alert, straight from the search: the same POST as /alerte/abonare/ (which answers it), so the search
            does not have to be saved first. A subscription needs a search key, so this part shows only for a search; the
-           script fills the key, sort and label on every sync. The consent text is under the form. */ ?>
+           script fills the key, sort and label on every sync. The consent text is in
+           „Cum să mă abonez?” (owner, 2026-12-10); the confirmation page shows it again, before the subscription starts. */ ?>
         <form data-follow-email<?= $follow_here ? '' : ' hidden' ?> method="post" action="/alerte/abonare/" class="min-w-0">
           <input type="hidden" name="cheie" value="<?= $follow_here ? e(search_key($follow_params)) : '' ?>">
           <input type="hidden" name="sort" value="">
@@ -96,7 +97,6 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
                    class="h-9 w-28 min-w-0 rounded border border-line-strong bg-surface px-2 text-sm text-ink focus:border-gov focus:outline-none focus:ring-1 focus:ring-focus">
             <button type="submit" class="h-9 whitespace-nowrap rounded border border-gov bg-gov px-2.5 text-sm font-medium text-on-gov focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">Abonează-mă</button>
           </div>
-          <div class="w-0 min-w-full"><?= al_consent_html() ?></div>
         </form>
 <?php else: ?>
         <span class="inline-flex h-9 items-center gap-1.5" data-follow-email-soon><svg class="sub-ico" aria-hidden="true"><use href="#i-mail"/></svg>Email: în curând</span>
@@ -109,6 +109,9 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
             <li><strong>Calendar</strong> pune în calendarul tău (Google, Apple, Outlook) termenele de depunere ale anunțurilor.</li>
             <li><strong>Email</strong> trimite un rezumat la fiecare 3 zile, numai când apar anunțuri noi.</li>
           </ul>
+<?php if ($follow_email): ?>
+          <?= al_consent_html() ?>
+<?php endif; ?>
           <ul id="feed-limits" class="mt-2 list-disc space-y-1 pl-4 leading-snug">
             <li>RSS/Atom: cele mai noi <?= FEED_ITEM_LIMIT ?> de anunțuri care corespund filtrelor. Calendar: primele <?= FEED_CAL_LIMIT ?> cu dată disponibilă, în ordinea termenului.</li>
             <li>Cât de des se reîmprospătează o abonare este hotărât de cititorul de fluxuri sau de aplicația de calendar, nu de acest site. Un fișier ICS descărcat sau importat este doar o copie de moment.</li>

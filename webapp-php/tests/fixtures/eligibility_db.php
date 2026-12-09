@@ -27,7 +27,7 @@ function eligibility_fixture_postings(): array {
         'employer_id' => 1, 'employer_name' => 'Spitalul Clinic Județean Cluj',
         'judet_id' => 1, 'judet_name' => 'Cluj', 'judet_slug' => 'cluj', 'locality' => 'Cluj-Napoca',
         'published_at' => '2026-09-18 09:00:00', 'expires_at' => '2026-11-02 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => "Concurs pentru posturile din fixture-ul $id.", 'nr_posturi' => 2,
         'schema_json' => json_encode($schema, JSON_UNESCAPED_UNICODE),
         'schema_source_revision' => $rev((string)$id), 'schema_prompt_version' => 'v4',

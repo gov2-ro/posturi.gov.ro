@@ -345,7 +345,7 @@ SQL);
         'id' => 1001, 'url' => 'https://posturi.gov.ro/anunt/fixture-1001',
         'title' => 'ASISTENT MEDICAL GENERALIST', 'employer_id' => 1, 'employer_name' => 'Spitalul Clinic Județean Cluj',
         'published_at' => '2026-10-01 09:00:00', 'expires_at' => '2026-11-10 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'employer_category' => 'instituție publică',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'employer_category' => 'instituție publică',
         'categorie' => 'Funcționari publici',
         'announcement_url' => 'https://posturi.gov.ro/anunt/fixture-1001-doc.docx',
         'body_markdown' => "Concurs pentru ocuparea postului de **asistent medical generalist**.\n\n- dosar complet;\n- probă scrisă la sediul spitalului.",
@@ -367,7 +367,7 @@ SQL);
         'title' => 'Referent debutant', 'employer_id' => 2, 'employer_name' => 'Primăria Comunei Găiceana',
         'judet_id' => 2, 'judet_name' => 'Bacău', 'judet_slug' => 'bacau', 'locality' => 'Găiceana',
         'published_at' => '2026-09-30 09:00:00', 'expires_at' => '2026-10-10 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Temporar', 'categorie' => 'Funcționari publici',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Temporar', 'categorie' => 'Funcționari publici',
         'body_markdown' => 'Se organizează concurs pentru postul de referent.',
         'occ_canonical' => 'Referent', 'sal_min' => 3300, 'sal_max' => 3300,
         'apply_deadline' => '2026-10-03', 'deadline_source' => 'concurs',
@@ -380,7 +380,7 @@ SQL);
         'title' => 'Inspector grad II', 'employer_id' => 3, 'employer_name' => 'Administrația de Salubrizare Tunari',
         'judet_id' => 3, 'judet_name' => 'Ilfov', 'judet_slug' => 'ilfov', 'locality' => 'Tunari',
         'published_at' => '2026-09-25 09:00:00', 'expires_at' => '2026-10-05 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => 'Concurs pentru postul de inspector.',
         'occ_canonical' => 'Inspector', 'sal_min' => 4500, 'sal_max' => 5000,
         'apply_deadline' => '2026-09-30', 'deadline_source' => 'anunt',
@@ -393,7 +393,7 @@ SQL);
         'title' => 'Îngrijitor școală', 'employer_id' => 2, 'employer_name' => 'Primăria Comunei Găiceana',
         'judet_id' => 2, 'judet_name' => 'Bacău', 'judet_slug' => 'bacau', 'locality' => 'Găiceana',
         'published_at' => '2026-09-28 09:00:00', 'expires_at' => '2026-10-20 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => 'Se organizează concurs pentru postul de îngrijitor.',
         'occ_canonical' => 'Îngrijitor', 'sal_min' => 2800, 'sal_max' => 2800,
         'apply_deadline' => '2026-10-20', 'deadline_source' => 'expirare',
@@ -406,7 +406,7 @@ SQL);
         'title' => 'Muncitor necalificat', 'employer_id' => 3, 'employer_name' => 'Administrația de Salubrizare Tunari',
         'judet_id' => 3, 'judet_name' => 'Ilfov', 'judet_slug' => 'ilfov', 'locality' => 'Tunari',
         'published_at' => '2026-09-20 09:00:00', 'expires_at' => null,
-        'job_level' => 'executie', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
         'body_markdown' => 'Concurs pentru muncitor necalificat.',
         'occ_canonical' => 'Muncitor necalificat', 'sal_min' => 2500, 'sal_max' => 2500,
         'apply_deadline' => null, 'deadline_source' => '',
@@ -418,7 +418,7 @@ SQL);
         'id' => 1006, 'url' => 'https://posturi.gov.ro/anunt/fixture-1006',
         'title' => 'Consilier juridic', 'employer_id' => 1, 'employer_name' => 'Spitalul Clinic Județean Cluj',
         'published_at' => '2026-09-29 09:00:00', 'expires_at' => '2026-10-16 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Funcționari publici',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Funcționari publici',
         'body_markdown' => 'Concurs pentru consilier juridic.',
         'occ_canonical' => 'Consilier juridic', 'sal_min' => 5600, 'sal_max' => 7000,
         'apply_deadline' => '2026-10-16', 'deadline_source' => 'concurs',
@@ -430,7 +430,7 @@ SQL);
         'id' => 1007, 'url' => 'https://posturi.gov.ro/anunt/fixture-1007',
         'title' => 'Post cu text nesigur', 'employer_id' => 1, 'employer_name' => 'Spitalul Clinic Județean Cluj',
         'published_at' => '2026-09-27 09:00:00', 'expires_at' => '2026-11-01 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => "Text normal cu **bold** și diacritice: ș, ț, ă, â, î.\n\n"
             . '<a href="javascript:alert(1)" onclick="alert(2)">link suspect</a>'
             . "\n\n[alt link](JaVaScRiPt:alert(3))\n\n"
@@ -448,7 +448,7 @@ SQL);
         'employer_name' => 'Administrația de Salubrizare Tunari',
         'judet_id' => 3, 'judet_name' => 'Ilfov', 'judet_slug' => 'ilfov', 'locality' => 'Tunari',
         'published_at' => '2026-09-26 09:00:00', 'expires_at' => '2026-10-30 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Funcționari publici',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Funcționari publici',
         'body_markdown' => 'Anunț cu mai multe roluri.',
         'nr_posturi' => 5,
         'schema_json' => json_encode([
@@ -494,7 +494,7 @@ SQL);
             'title' => "Post de volum $i", 'employer_id' => 3, 'employer_name' => 'Administrația de Salubrizare Tunari',
             'judet_id' => 3, 'judet_name' => 'Ilfov', 'judet_slug' => 'ilfov', 'locality' => 'Tunari',
             'published_at' => '2026-09-15 09:00:00', 'expires_at' => '2026-12-31 23:59:59',
-            'job_level' => 'executie', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
+            'job_level' => 'Funcții de execuție', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
             'body_markdown' => "Concurs pentru postul de volum $i.",
             'occ_canonical' => 'Muncitor necalificat', 'sal_min' => 2500, 'sal_max' => 2500,
             'apply_deadline' => sprintf('2026-10-%02d', 5 + ($i % 6)), 'deadline_source' => 'anunt',
@@ -526,7 +526,7 @@ SQL);
             employer_category='Funcție contractuală'
           WHERE id=1004;
         UPDATE job_postings SET inf_profession_family='tehnic', inf_anomaly_flags='[\"missing_contact\"]',
-            inf_experience_years=6, inf_seniority='conducere_superioara', job_level='conducere',
+            inf_experience_years=6, inf_seniority='conducere_superioara', job_level='Nespecificat',
             employer_category='Funcție contractuală'
           WHERE id=1005;
         UPDATE job_postings SET inf_profession_family='juridic', inf_seniority='consilier',
@@ -761,7 +761,7 @@ function fixture_role_case_postings(callable $insert, array $base): void {
         'title' => 'Expert contabil și referent (două roluri)', 'employer_id' => 1,
         'employer_name' => 'Spitalul Clinic Județean Cluj',
         'published_at' => '2026-09-24 09:00:00', 'expires_at' => '2026-10-28 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => 'Concurs pentru două posturi cu cerințe diferite: expert contabil și referent.',
         'nr_posturi' => 3,
         'schema_json' => json_encode([
@@ -799,7 +799,7 @@ function fixture_role_case_postings(callable $insert, array $base): void {
         'employer_name' => 'Primăria Comunei Găiceana',
         'judet_id' => 2, 'judet_name' => 'Bacău', 'judet_slug' => 'bacau', 'locality' => 'Găiceana',
         'published_at' => '2026-09-23 09:00:00', 'expires_at' => '2026-10-29 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Funcționari publici',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Funcționari publici',
         'body_markdown' => 'Două posturi cu aceeași denumire și cerințe diferite.',
         'nr_posturi' => 2,
         'schema_json' => json_encode([
@@ -830,7 +830,7 @@ function fixture_role_case_postings(callable $insert, array $base): void {
         'employer_name' => 'Administrația de Salubrizare Tunari',
         'judet_id' => 3, 'judet_name' => 'Ilfov', 'judet_slug' => 'ilfov', 'locality' => 'Tunari',
         'published_at' => '2026-09-22 09:00:00', 'expires_at' => '2026-10-27 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => 'Concurs pentru un post de șofer.',
         'nr_posturi' => 1,
         'schema_json' => json_encode([
@@ -858,7 +858,7 @@ function fixture_role_case_postings(callable $insert, array $base): void {
         'employer_name' => 'Primăria Comunei Găiceana',
         'judet_id' => 2, 'judet_name' => 'Bacău', 'judet_slug' => 'bacau', 'locality' => 'Găiceana',
         'published_at' => '2026-09-21 09:00:00', 'expires_at' => '2026-10-26 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
         'body_markdown' => 'Două posturi, unul cu șase luni de vechime, unul fără experiență.',
         'nr_posturi' => 2,
         'schema_json' => json_encode([
@@ -895,7 +895,7 @@ function fixture_evidence_posting(callable $insert, array $base): void {
         'employer_name' => 'Spitalul Clinic Județean Cluj',
         'announcement_url' => 'javascript:alert(1)',
         'published_at' => '2026-09-19 09:00:00', 'expires_at' => '2026-10-31 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Permanent', 'categorie' => 'Personal contractual',
         'body_markdown' => "# Titlu\n\nStudii superioare și vechime de 3 ani.",
         'nr_posturi' => 1,
         'schema_json' => json_encode([

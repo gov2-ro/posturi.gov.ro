@@ -89,5 +89,8 @@ function validated_query(array $get): array {
             $out[$key] = query_is_facet($key) ? [$s] : $s;
         }
     }
+    if (isset($out['level'])) {
+        $out['level'] = array_values(array_unique(array_map(fn($v) => JOB_LEVEL_ALIASES[$v] ?? $v, $out['level'])));
+    }
     return [$out, null];
 }

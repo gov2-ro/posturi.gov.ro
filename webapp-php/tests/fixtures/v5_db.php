@@ -18,7 +18,7 @@ function v5_fixture_postings(): array {
         'employer_id' => 1, 'employer_name' => 'Spitalul Clinic Județean Cluj',
         'judet_id' => 1, 'judet_name' => 'Cluj', 'judet_slug' => 'cluj', 'locality' => 'Cluj-Napoca',
         'published_at' => '2026-09-30 09:00:00', 'expires_at' => '2026-11-02 23:59:59',
-        'job_level' => 'executie', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
+        'job_level' => 'Funcții de execuție', 'job_type' => 'Temporar', 'categorie' => 'Personal contractual',
         'body_markdown' => "Concurs v5 pentru fixture-ul $id. Candidații trebuie să dețină permis de conducere categoria B.",
         'nr_posturi' => 1,
         'schema_json' => json_encode($schema, JSON_UNESCAPED_UNICODE),

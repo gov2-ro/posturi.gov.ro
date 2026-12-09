@@ -182,7 +182,8 @@ run_suite('a bookmarked selection opens its group and stays removable', function
         'duration[]=determinata'        => ['duration', 'duration[]', 'determinata'],
         'shift=1'                       => ['schedule', 'shift', '1'],
         'funding[]=buget_local'         => ['funding', 'funding[]', 'buget_local'],
-        'level[]=executie'              => ['level', 'level[]', 'executie'],
+        'level[]=' . rawurlencode('Funcții de execuție') => ['level', 'level[]', 'Funcții de execuție'],
+        'level[]=executie'              => ['level', 'level[]', 'Funcții de execuție'],   // the old spelling
         'employer_cat[]=' . rawurlencode('Funcție publică') => ['employer_cat', 'employer_cat[]', 'Funcție publică'],
         'salary_bucket=3000-4000'       => ['salary_bucket', 'salary_bucket[]', '3000-4000'],
     ];
@@ -315,6 +316,9 @@ run_suite('labels: Romanian for known values, unfamiliar values kept visible', f
     }
     assert_not_contains('conducere_superioara', $flat, 'no raw snake_case seniority');
     assert_not_contains('norma_intreaga', $flat, 'no raw snake_case work type');
+    $x = xpath_for($html);
+    $lv = array_map(fn($i) => filter_value_label('level', $i->getAttribute('value')), iterator_to_array($x->query('//input[@name="level[]"]')));
+    assert_same(array_values(array_unique($lv)), $lv, 'Funcție: each label once');
     // Unmapped value: still an option, spelled as received.
     assert_true(xpath_for($html)->query('//input[@name="duration[]" and @value="zz_nou"]')->length === 1, 'unfamiliar duration stays selectable');
     assert_contains('zz_nou', $flat, 'unfamiliar value shown, not guessed');

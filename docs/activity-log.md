@@ -2,6 +2,13 @@
 
 ## 2026
 
+### 2026-12-10 — „Funcție” options repeated; the consent text moved into the toggle (Opus)
+
+**Done:** The filter „Funcție” showed the same names twice, in the builder and on the list. `JOB_LEVEL_LABELS` had the old keys `executie` and `conducere`; the source stores the phrases, so those options matched nothing. The keys are now the stored values. `validated_query()` replaces the old keys, so a saved search or alert that has one works again. A posting with two levels („Funcții de conducere,Funcții de execuție”) now counts and matches under each. The consent text of the email form is in „Cum să mă abonez?” (owner), and also on the confirmation page.
+**Hard:** The fixtures used `executie`, which the source never sends, so the tests could not see the defect. They now use the source phrases. `alerts.spec.js` failed at its privacy link before this change (the footer has a link with the same name); the locator is now exact.
+**Measured:** copy of 2026-11-23: 34 of 16,875 postings hold two levels, 34 say „Nespecificat”. The follow block is 114 px high at 1280 px.
+**Decided:** The builder offers the fixed list of three levels, without „Nespecificat” (it is not a level that a reader looks for). The confirmation page shows the consent text because the closed toggle hides it from a reader who does not open it. Cost of the alternative: a subscription could start with no consent text on the screen.
+
 ### 2026-12-09 — The search builder and the history panel merged; one "complete since" month; „Urmărește” everywhere (Opus)
 
 **Done:** Reviewed and merged the branch with builder v2–v4 and LIST-HISTORY into main (no conflicts). Moved the first complete month to one constant, `HISTORY_COMPLETE_SINCE = '2026-09'` in `helpers.php`, with the evidence of API-STATS; `API_STATS_COMPLETE_SINCE` now reads it, so the API and the chart band cannot drift. Replaced the leftover „Salvate” links and messages with „Urmărește” (the page name since v3): footer, the limit and note messages in `saved.js`, `searches.js`, `employers.js`, the alert pages, the employer page, `/despre/`, `follow_cards.php`; three specs that pinned the old text. The footer item under the group „Urmărește” reads „Căutări și anunțuri salvate” (a second „Urmărește” would read oddly). „Salvate” stays where it names the category of saved postings (the Flux chip) and in code comments.

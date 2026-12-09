@@ -37,6 +37,7 @@ require __DIR__ . '/../inc/header.php';
 <?php else: ?>
   <p class="mt-3 max-w-2xl text-sm text-ink-muted">Confirmi abonarea la email pentru această căutare:</p>
   <p class="mt-2 font-display text-lg font-semibold italic text-ink"><a href="<?= e(al_list_href((string)$row['search_key'])) ?>" class="hover:text-gov"><?= e($row['label']) ?></a></p>
+  <?= al_consent_html() ?>
   <form method="post" class="mt-4">
     <button type="submit" class="<?= al_cls_primary() ?>">Confirmă abonarea</button>
   </form>

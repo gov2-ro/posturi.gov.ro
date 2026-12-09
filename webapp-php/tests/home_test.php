@@ -187,9 +187,9 @@ run_suite('sitemap, navigation and footer', function () use ($base) {
     $x = xp($home);
     $nav = [];
     foreach ($x->query('//nav[@aria-label="Navigare principală"]/a') as $a) $nav[] = [trim($a->textContent), $a->getAttribute('href')];
-    assert_same([['Posturi', '/posturi/'], ['Salvate', '/salvate/'], ['Statistici', '/statistici/'], ['Despre', '/despre/']],
+    assert_same([['Posturi', '/posturi/'], ['Urmărește', '/salvate/'], ['Statistici', '/statistici/'], ['Despre', '/despre/']],
         $nav, 'four navigation links, in order: no "Alerte" in the masthead');
-    assert_same(1, $x->query('//nav[@aria-label="Navigare principală"]/a[@href="/salvate/"]/svg[@aria-hidden="true"]/use[@href="#i-bell"]')->length, 'the bell icon before "Salvate", as decoration');
+    assert_same(1, $x->query('//nav[@aria-label="Navigare principală"]/a[@href="/salvate/"]/svg[@aria-hidden="true"]/use[@href="#i-bell"]')->length, 'the bell icon before "Urmărește", as decoration');
     assert_same(1, $x->query('//nav//a[@href="/salvate/"]/span[@data-saved-count]')->length, 'the saved count stays');
     $groups = [];
     foreach ($x->query('//footer//h2') as $h2) {

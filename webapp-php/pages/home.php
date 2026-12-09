@@ -27,45 +27,7 @@ $new_7days = (int)$st->fetchColumn();
 $weekly = home_weekly_postings(12);
 
 // ---- Ready-made searches ----
-$combos = [
-    ['title' => 'Peste 5.000 lei net, în afara sectorului medical',
-     // Two exclusions (2026-11-18): about half of the v4 postings have no ISCED field, so `isced_not` alone kept 12 posts of
-     // doctors; the professional domain (`family`, filled for every posting) drops them. Both: 46 postings, none medical.
-     'params' => ['salary_bucket' => 'net-peste-5000', 'isced_not' => ['09_sanatate_asistenta_sociala'], 'family_not' => ['sănătate']],
-     'tags' => ['peste 5.000 lei net', 'fără Sănătate și asistență socială', 'fără domeniul Sănătate']],
-    ['title' => 'Peste 7.000 lei net',
-     'params' => ['salary_bucket' => 'net-peste-7000'],
-     'tags' => ['peste 7.000 lei net']],
-    ['title' => '3.000–4.000 lei net, normă parțială, pe proiecte PNRR sau europene',
-     'params' => ['salary_bucket' => 'net-3000-4000', 'schedule' => ['norma_partiala'], 'funding' => ['pnrr', 'fonduri_europene']],
-     'tags' => ['3.000–4.000 lei net', 'normă parțială', 'PNRR', 'fonduri europene']],
-    ['title' => 'Primul job: fără experiență cerută',
-     'params' => ['exp_level' => ['fara']],
-     'tags' => ['fără experiență']],
-    ['title' => 'Funcții de conducere',
-     // The value of the facet "Funcție" for management, as the source spells it (JOB_LEVEL_LABELS maps the legacy 'conducere').
-     'params' => ['level' => ['Funcții de conducere']],
-     'tags' => ['conducere']],
-    ['title' => 'Proiecte cu fonduri europene, pe perioadă determinată',
-     'params' => ['funding' => ['fonduri_europene'], 'duration' => ['determinata']],
-     'tags' => ['fonduri europene', 'perioadă determinată']],
-    ['title' => 'Magyar nyelvtudást igénylő állások', 'lang' => 'hu', 'flag' => true,
-     'params' => ['lang' => ['hu']],
-     'tags' => ['necesită limba maghiară']],   // last
-];
-// "Posturi interesante" (UX-INTERESTING): one card per filter value, after "Primul job". A value with fewer than 5
-// open postings stays a filter and is left out here (spec § 6).
-$interes_cards = [];
-foreach (interes_values() as $_iv) {
-    $interes_cards[] = ['title' => INTERES_LABELS[$_iv], 'params' => ['interes' => [$_iv]], 'tags' => [INTERES_LABELS[$_iv]], 'min' => 5];
-}
-$_first_job = array_search('Primul job: fără experiență cerută', array_column($combos, 'title'), true);
-array_splice($combos, $_first_job === false ? count($combos) : $_first_job + 1, 0, $interes_cards);
-foreach ($combos as $i => $c) {
-    $combos[$i]['href'] = home_list_url($c['params']);
-    $combos[$i]['n'] = home_count_for($c['params']);
-}
-$combos = array_values(array_filter($combos, fn($c) => $c['n'] >= ($c['min'] ?? 1)));
+$combos = home_combos();
 
 // ---- Professional domains and counties: one GROUP BY for (county, family, COR major group) ----
 $domains = [];
@@ -264,6 +226,8 @@ $heading = 'g2-heading-section';
       <?php endif; ?>
       <?php endforeach; ?>
     </ul>
+    <?php /* ALERT-BUILDER-V3: the way from the ready-made searches to the builder of a search of one's own. */ ?>
+    <p data-home-build-link class="text-base"><a href="/alerte/nou/" class="inline-flex min-h-[44px] items-center underline">Construiește-ți propria căutare și urmărește-o <span aria-hidden="true">&nbsp;→</span></a></p>
     <?php /* UX-INTERESTING: the way from the ready-made searches to the statistical anomalies. */ ?>
     <p data-home-anomalies-link class="text-base">Vezi și: <a href="/anomalii/" class="inline-flex min-h-[44px] items-center underline">anomalii și abateri statistice</a></p>
   </section>

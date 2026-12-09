@@ -680,6 +680,27 @@
   .pg-chart-legend { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.25rem; font-size: 0.875rem; line-height: 1.5rem; }
 }
 
+/* ALERT-BUILDER-V3 (partials/history_stats.php): the two line charts of the alert builder. The count line is the strongest stroke
+   on the page (the DS blue, 3 units in a 380-wide box); the pay lines are thinner, with a light band between them. A line gets a
+   direct label, not a legend. The current month (partial) has a hollow point and a dashed last segment. Text is in the box
+   units: the box is 380 wide, so on a phone (320 px) a 12-unit label is about 10 px. */
+@layer components {
+  .ab-grid { stroke: rgb(var(--c-line)); stroke-width: 1; }
+  .ab-axis { fill: rgb(var(--c-ink-muted)); font-size: 12px; }
+  .ab-axis-small { font-size: 10px; }
+  .ab-label { fill: rgb(var(--c-ink)); }
+  .ab-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .ab-line-n { stroke: rgb(var(--c-cat-1)); stroke-width: 3.5; }
+  .ab-line-lo { stroke: rgb(var(--c-cat-1)); stroke-width: 2; }
+  .ab-line-hi { stroke: rgb(var(--c-cat-2)); stroke-width: 2; }
+  .ab-dash { stroke-dasharray: 4 4; }
+  .ab-band { fill: rgb(var(--c-cat-1) / 0.12); stroke: none; }
+  .ab-dot-n { fill: rgb(var(--c-cat-1)); stroke: rgb(var(--c-cat-1)); stroke-width: 2; }
+  .ab-dot-lo { fill: rgb(var(--c-cat-1)); stroke: rgb(var(--c-cat-1)); stroke-width: 2; }
+  .ab-dot-hi { fill: rgb(var(--c-cat-2)); stroke: rgb(var(--c-cat-2)); stroke-width: 2; }
+  .ab-dot-open { fill: rgb(var(--c-surface)); }
+}
+
 /* 2026-11-24 (ANOMALY-PUBLIC, /anomalii/): a table of contents with groups, checks and counts, and a source quote.
    Both are local; the DS has neither. DS proposals: table of contents https://github.com/gov2-ro/gov2ro-design-system/issues/14,
    source quote https://github.com/gov2-ro/gov2ro-design-system/issues/15.

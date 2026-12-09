@@ -36,7 +36,8 @@
     if (!fields.length) return;   // no control for it: follow the link
     ev.preventDefault();
     fields.forEach(function (el) {
-      if (el.type === 'checkbox' || el.type === 'radio') { if (el.value === value) el.checked = false; }
+      if (el.type === 'hidden') { if (el.value === value) el.parentNode.removeChild(el); }   // an exclusion of an example
+      else if (el.type === 'checkbox' || el.type === 'radio') { if (el.value === value) el.checked = false; }
       else el.value = '';
     });
     htmx.trigger(f, 'submit');

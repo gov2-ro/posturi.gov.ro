@@ -1287,6 +1287,11 @@ if ($is_htmx && !isset($_GET['page'])) require __DIR__ . '/../partials/facets.ph
     if (!inDialog) followBlock.hidden = isSearch;
     document.getElementById('urmareste-title').textContent =
       isSearch ? 'Urmărește această căutare' : 'Urmărește anunțurile noi';
+    var hist = followBlock.querySelector('[data-ab-history]');   // ALERT-BUILDER-V3: the same search in the builder
+    if (hist) {
+      hist.hidden = !isSearch;
+      hist.querySelector('a').setAttribute('href', '/alerte/nou/' + (isSearch ? '?' + key : ''));
+    }
     var mail = followBlock.querySelector('[data-follow-email]');
     if (mail) {
       mail.hidden = !isSearch;

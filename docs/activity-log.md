@@ -2,6 +2,29 @@
 
 ## 2026
 
+### 2026-12-09 — ALERT-BUILDER-V3: examples, charts, „Urmărește” count, promotion (Sonnet, from the Opus brief)
+
+**Done**
+- `home_combos()` (helpers.php) is the old block of `pages/home.php`; the home page and `ab_examples()` both use it. `ab_combos()` caches it in the temp directory, keyed by the database path, size and time.
+- Exclusions (`*_not`) of an example are hidden inputs of the form (`ab_extra_params()`), each with a chip; the chip × removes the input.
+- `partials/history_stats.php` (input: `$hist`) holds the rare text, the count chart, the pay chart (starting and maximum median, band, direct labels), the notes and the closed table.
+- Masthead: „Urmărește”; `static/follow-count.js` counts postings of saved searches and followed employers published after the day of the last Flux visit (`posturi.flux.seen`); one `/flux.json` request an hour (`posturi.flux.count`).
+- `/salvate/` call to action (shown by script when no key), home line, and „Vezi istoricul acestei căutări” in the follow block.
+- Specs updated for the rename: home.spec.js, searches.spec.js (old count tests removed, new ones in follow.spec.js), home_test.php, preferences_test.php.
+
+**Measured**
+- Builder page, local full data: about 0.13 to 0.2 s, 166 KB empty, 207 KB with a filter. Without the combos cache the home counts cost about 0.2 s more.
+- `/flux.json` for 4 saved searches: 99 KB, 0.12 s, 170 rows.
+
+**Hard**
+- `flux.json` has the day of publication only. The count compares strictly after the day of the last visit, so postings of the same day are not counted.
+- `theme_test.php` fails in the worktree (icon source missing); it passes in main.
+
+**Decided**
+- `/salvate/` title and h1 changed to „Urmărește” to match the masthead; other pages still say „Salvate” in copy (not changed: out of scope).
+- Cache the combos in a file: the alternative costs 0.2 s per filter change.
+- The Flux reset lives in follow-count.js, not flux.js: one place for the `seen` rule.
+
 ### 2026-12-09 — ALERT-BUILDER-UI: the builder in two columns, with rows and the follow block (Sonnet, from the Opus brief)
 
 **Done.**

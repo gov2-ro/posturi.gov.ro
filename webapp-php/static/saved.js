@@ -346,28 +346,11 @@
     }, true);
   }
 
-  function renderNav() {
-    var n = qs('[data-saved-count]');
-    if (!n) return;
-    var saved = Object.keys(S.recs).filter(function (k) { return isSaved(S.recs[k]); }).length;
-    // Saved searches live in another store (searches.js). A blocked store counts as 0, never NaN.
-    var searches = 0;
-    try {
-      var api = window.PosturiSearches;
-      var l = api && api.list ? api.list() : [];
-      searches = Array.isArray(l) ? l.length : 0;
-    } catch (e) { searches = 0; }
-    // Followed employers: a third store (employers.js), counted the same way.
-    var employers = 0;
-    try {
-      var apiE = window.PosturiEmployers;
-      var le = apiE && apiE.list ? apiE.list() : [];
-      employers = Array.isArray(le) ? le.length : 0;
-    } catch (e) { employers = 0; }
-    var total = saved + searches + employers;
-    n.textContent = '(' + total + ')';
-    n.hidden = !!S.blocked && total === 0;
-  }
+  /**
+   * The masthead count is not a count of saved items any more (ALERT-BUILDER-V3): static/follow-count.js writes the new
+   * postings since the last visit of the Flux tab. This function stays so that the callers and the events are unchanged.
+   */
+  function renderNav() {}
 
   function applyAll() {
     applyRows();

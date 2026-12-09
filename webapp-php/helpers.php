@@ -3332,6 +3332,57 @@ function home_all_link_text(int $n): string {
 }
 
 /**
+ * The ready-made searches of the landing page, with the cards of "Posturi interesante" spliced in: the list that
+ * pages/home.php shows and the examples of the alert builder (pages/alerts_builder.php). Each item: `title`, `params`,
+ * `tags`, `href` (the list URL) and `n` (its result count under the default status). An item with a `min` count below
+ * which it is left out is dropped here. The text of a title, the params and the order are the landing page's.
+ *
+ * @return list<array<string,mixed>>
+ */
+function home_combos(): array {
+    $combos = [
+        ['title' => 'Peste 5.000 lei net, în afara sectorului medical',
+         // Two exclusions (2026-11-18): about half of the v4 postings have no ISCED field, so `isced_not` alone kept 12 posts of
+         // doctors; the professional domain (`family`, filled for every posting) drops them. Both: 46 postings, none medical.
+         'params' => ['salary_bucket' => 'net-peste-5000', 'isced_not' => ['09_sanatate_asistenta_sociala'], 'family_not' => ['sănătate']],
+         'tags' => ['peste 5.000 lei net', 'fără Sănătate și asistență socială', 'fără domeniul Sănătate']],
+        ['title' => 'Peste 7.000 lei net',
+         'params' => ['salary_bucket' => 'net-peste-7000'],
+         'tags' => ['peste 7.000 lei net']],
+        ['title' => '3.000–4.000 lei net, normă parțială, pe proiecte PNRR sau europene',
+         'params' => ['salary_bucket' => 'net-3000-4000', 'schedule' => ['norma_partiala'], 'funding' => ['pnrr', 'fonduri_europene']],
+         'tags' => ['3.000–4.000 lei net', 'normă parțială', 'PNRR', 'fonduri europene']],
+        ['title' => 'Primul job: fără experiență cerută',
+         'params' => ['exp_level' => ['fara']],
+         'tags' => ['fără experiență']],
+        ['title' => 'Funcții de conducere',
+         // The value of the facet "Funcție" for management, as the source spells it (JOB_LEVEL_LABELS maps the legacy 'conducere').
+         'params' => ['level' => ['Funcții de conducere']],
+         'tags' => ['conducere']],
+        ['title' => 'Proiecte cu fonduri europene, pe perioadă determinată',
+         'params' => ['funding' => ['fonduri_europene'], 'duration' => ['determinata']],
+         'tags' => ['fonduri europene', 'perioadă determinată']],
+        ['title' => 'Magyar nyelvtudást igénylő állások', 'lang' => 'hu', 'flag' => true,
+         'params' => ['lang' => ['hu']],
+         'tags' => ['necesită limba maghiară']],   // last
+    ];
+    // "Posturi interesante" (UX-INTERESTING): one card per filter value, after "Primul job". A value with fewer than 5
+    // open postings stays a filter and is left out here (spec § 6).
+    $interes_cards = [];
+    foreach (interes_values() as $_iv) {
+        $interes_cards[] = ['title' => INTERES_LABELS[$_iv], 'params' => ['interes' => [$_iv]], 'tags' => [INTERES_LABELS[$_iv]], 'min' => 5];
+    }
+    $_first_job = array_search('Primul job: fără experiență cerută', array_column($combos, 'title'), true);
+    array_splice($combos, $_first_job === false ? count($combos) : $_first_job + 1, 0, $interes_cards);
+    foreach ($combos as $i => $c) {
+        $combos[$i]['href'] = home_list_url($c['params']);
+        $combos[$i]['n'] = home_count_for($c['params']);
+    }
+    $combos = array_values(array_filter($combos, fn($c) => $c['n'] >= ($c['min'] ?? 1)));
+    return $combos;
+}
+
+/**
  * How many postings the list shows for $params under the default status. Each
  * count on the landing page is this number for the link beside it, so the
  * count and the list cannot disagree (the same rule as `$count_for` in

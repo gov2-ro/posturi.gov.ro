@@ -78,6 +78,10 @@ $fb_feed = isset($follow_params) ? static fn(string $f): string => feed_url_for(
            class="inline-flex items-center gap-1.5 py-1 text-gov hover:underline"><svg class="sub-ico" aria-hidden="true"><use href="#i-calendar-add"/></svg>Abonare (Apple / Outlook)</a>
       </div>
 
+<?php if (!$follow_here): ?>
+      <?php /* ALERT-BUILDER-V3: the history of this search is in the builder. The script of the list fills the key (syncFollow()). */ ?>
+      <p data-ab-history hidden class="mt-3 border-t border-line pt-3"><a href="/alerte/nou/" class="inline-flex items-center gap-1.5 py-1 text-sm text-gov hover:underline">Vezi istoricul acestei căutări <span aria-hidden="true">→</span></a></p>
+<?php endif; ?>
 <?php if ($follow_email): ?>
       <?php /* UX-14 email alert, straight from the search: the same POST as
          /alerte/abonare/ (which answers it), so the search does not have to be

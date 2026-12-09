@@ -45,7 +45,7 @@ if ($key !== '') {
     $hist = ab_history($params, $today);
     $past = ab_past($params);
 }
-$samples = ab_samples($key);
+$examples = ab_examples($key);
 
 $page_title = 'Construiește o căutare';
 $meta_description = 'Alege filtrele sau un exemplu. Vezi ce este activ acum și ce s-a publicat înainte. Apoi urmărește căutarea.';
@@ -79,7 +79,6 @@ if ($frag === ''):
 ?>
 <div class="w-full max-w-screen-xl px-4 sm:px-6 py-6" data-alert-builder hx-history="false">
   <h1 class="g2-heading-page">Construiește o căutare</h1>
-  <p class="mt-2 max-w-3xl">Alege filtrele sau un exemplu. Vezi ce este activ acum și ce s-a publicat înainte. Apoi urmărește căutarea.</p>
 <?php endif; // full page ?>
 
 <?php if ($frag !== 'ab-result'): ?>
@@ -90,15 +89,21 @@ if ($frag === ''):
        own (`contents`), so that on a narrow screen the summary comes before the filters, and on a wide one the grid
        puts the filters on the left. */ ?>
     <div id="ab-result" class="contents">
-      <nav aria-label="Exemple de căutări" class="order-1 lg:col-span-2 lg:row-start-1" data-ab-samples>
-        <h2 class="g2-heading-item">Exemple</h2>
-        <ul class="mt-2 flex flex-wrap gap-2">
-<?php foreach ($samples as $sm): ?>
-          <li><a class="g2-chip" href="<?= e($sm['href']) ?>" data-ab-sample="<?= e($sm['key']) ?>"
-                 hx-get="<?= e($sm['href']) ?>" hx-target="#ab-main" hx-swap="outerHTML" hx-push-url="true"<?= $sm['current'] ? ' aria-current="true"' : '' ?>><svg class="sub-ico" aria-hidden="true"><use href="#<?= e($sm['icon']) ?>"/></svg><?= e($sm['label']) ?></a></li>
+      <?php /* The intro and the examples (the ready-made searches of the landing page). With no filter the list is open; with a filter it is
+         closed, and the word "Exemple" at the end of the sentence opens it (a <details>: no script needed). After a click on an
+         example the server renders the page with a filter, so the list is closed again. */ ?>
+      <div class="order-1 max-w-3xl lg:col-span-2 lg:row-start-1" data-ab-intro>
+        <p class="inline">Alege filtrele sau un exemplu. Vezi ce este activ acum și ce s-a publicat înainte. Apoi urmărește căutarea.</p>
+        <details class="inline" data-ab-examples<?= $key === '' ? ' open' : '' ?>>
+          <summary class="inline cursor-pointer text-gov underline">Exemple</summary>
+          <p class="mt-2" data-ab-examples-list>
+<?php foreach ($examples as $i => $ex): ?>
+            <?= $i ? '<span aria-hidden="true">·</span> ' : '' ?><a href="<?= e($ex['href']) ?>" data-ab-example="<?= $i ?>" class="text-gov underline"
+               hx-get="<?= e($ex['href']) ?>" hx-target="#ab-main" hx-swap="outerHTML" hx-push-url="true"<?= $ex['current'] ? ' aria-current="true"' : '' ?>><?= e($ex['title']) ?></a> <span class="text-xs text-ink-muted">(<?= e($fmt($ex['n'])) ?>)</span>
 <?php endforeach; ?>
-        </ul>
-      </nav>
+          </p>
+        </details>
+      </div>
 
       <div id="ab-summary" class="order-2 min-w-0 lg:col-start-2 lg:row-start-2" data-ab-summary>
 <?php if ($query_error !== null): ?>
@@ -139,57 +144,7 @@ if ($frag === ''):
 
         <section aria-labelledby="ab-stat-h" data-ab-stats>
           <h2 id="ab-stat-h" class="g2-heading-section">Statistici</h2>
-<?php if (!$hist['available']): ?>
-          <p class="mt-2" data-ab-history-missing>Istoricul nu este disponibil acum. Poți să te abonezi oricum.</p>
-<?php else:
-    $rare = $hist['total'] < AB_RARE_BELOW;
-    $max_n = max(1, ...array_column($hist['months'], 'n'));
-?>
-<?php if ($rare): ?>
-          <p class="mt-2" data-ab-rare>rar: <?= e($n_postings($hist['total'])) ?> din <?= e($from_label) ?></p>
-<?php else: ?>
-          <?php /* The bars repeat the second column of the table; the table is the accessible form. */ ?>
-          <svg viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true" data-ab-chart
-               class="mt-3 block h-16 w-full max-w-md overflow-visible">
-            <line x1="0" x2="320" y1="63.5" y2="63.5" class="pg-baseline" vector-effect="non-scaling-stroke"></line>
-<?php $slot = 320 / count($hist['months']); foreach ($hist['months'] as $i => $m):
-        $h = round($m['n'] / $max_n * 60, 2); ?>
-            <rect x="<?= round($i * $slot + $slot * 0.1, 2) ?>" y="<?= round(63 - $h, 2) ?>" width="<?= round($slot * 0.8, 2) ?>" height="<?= $h ?>" class="fill-chart"></rect>
-<?php endforeach; ?>
-          </svg>
-<?php endif; ?>
-          <div class="g2-table-wrap mt-3" role="region" aria-label="Istoricul căutării, pe luni" tabindex="0">
-            <table class="g2-table" data-ab-table>
-              <caption class="g2-text-meta">Anunțuri publicate pe lună, din <?= e($from_label) ?>.</caption>
-              <thead><tr>
-                <th scope="col">Luna</th>
-                <th scope="col" class="g2-cell-num">Anunțuri</th>
-                <th scope="col" class="g2-cell-num">Salariu net median<br><span class="font-normal">de început – maxim</span></th>
-                <th scope="col" class="g2-cell-num">Anunțuri cu salariu</th>
-              </tr></thead>
-              <tbody>
-<?php foreach ($hist['months'] as $m): ?>
-                <tr data-ab-month="<?= e($m['month']) ?>">
-                  <th scope="row"><?= e(ab_month_label($m['month'])) ?><?= $m['partial'] ? ' (în curs)' : '' ?></th>
-                  <td class="g2-cell-num"><?= e($fmt($m['n'])) ?></td>
-                  <td class="g2-cell-num whitespace-nowrap"><?= $m['net'] === null ? '–' : e($fmt($m['net'])) . ($m['net_hi'] > $m['net'] ? '–' . e($fmt($m['net_hi'])) : '') . ' lei' ?></td>
-                  <td class="g2-cell-num"><?= e($fmt($m['figures'])) ?></td>
-                </tr>
-<?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-          <ul class="mt-3 max-w-3xl list-disc space-y-1 pl-5 text-sm text-ink-muted" data-ab-notes>
-            <li>Istoricul numără anunțurile, nu posturile. Include și anunțurile închise.</li>
-            <li>Salariul este cel anunțat, altfel cel estimat, net lunar. Prima cifră este mediana salariilor de început (fără vechime și gradații). A doua este mediana salariilor maxime ale acelorași anunțuri. Salariul unei persoane depinde de vechime și de grad. Mediana are sens de la <?= (int)AB_SALARY_MIN_FIGURES ?> anunțuri cu salariu în sus.</li>
-<?php if ($hist['q_ignored']): ?>
-            <li data-ab-q-note>Istoricul și anunțurile închise nu folosesc cuvintele căutate. Anunțurile active și alerta le folosesc.</li>
-<?php endif; ?>
-<?php if ($hist['built']): ?>
-            <li>Date din <?= e((new DateTimeImmutable($hist['built']))->setTimezone(new DateTimeZone('Europe/Bucharest'))->format('d.m.Y')) ?>.</li>
-<?php endif; ?>
-          </ul>
-<?php endif; ?>
+<?php require __DIR__ . '/../partials/history_stats.php'; ?>
         </section>
 
         <section aria-labelledby="ab-act-h" data-ab-active-list>
@@ -244,6 +199,10 @@ if ($frag === ''):
       <form method="get" action="/alerte/nou/" class="mt-3" data-ab-form
             hx-get="/alerte/nou/" hx-target="#ab-result" hx-swap="outerHTML" hx-push-url="true"
             hx-trigger="change delay:400ms, input delay:500ms from:#ab-q, submit" hx-sync="this:replace" hx-indicator="#ab-rest">
+<?php /* The exclusions of an example: no control, but part of the search. A chip (with its ×) shows each one. */
+foreach (ab_extra_params() as $_xp): foreach ((array)($params[$_xp] ?? []) as $_xv): ?>
+        <input type="hidden" name="<?= e(param_field($_xp)) ?>" value="<?= e((string)$_xv) ?>" data-ab-extra>
+<?php endforeach; endforeach; ?>
 <?php foreach (ab_groups() as $g):
     $param = $g['param'];
     $sel = $chosen($param);

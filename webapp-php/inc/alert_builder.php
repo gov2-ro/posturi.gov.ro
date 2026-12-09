@@ -114,6 +114,14 @@ function ab_groups(): array {
     ];
 }
 
+/**
+ * The exclusions (`family_not`, `isced_not`, ...): no control in the form, but an example of the landing page can use
+ * them, so the builder keeps them (a hidden input and a chip) and the search is exactly the search of the example.
+ */
+function ab_extra_params(): array {
+    return array_keys(array_filter(AB_LEFT_OUT, fn($why) => $why === 'exclusion'));
+}
+
 /** The parameters of the builder, in form order. */
 function ab_params(): array {
     return array_column(ab_groups(), 'param');
@@ -182,7 +190,7 @@ function ab_pick_values(array $g, int $limit = 600): array {
  */
 function ab_filters(array $valid): array {
     $keep = [];
-    foreach (ab_params() as $p) {
+    foreach (array_merge(ab_params(), ab_extra_params()) as $p) {
         if (isset($valid[$p])) $keep[$p] = $valid[$p];
     }
     if (isset($valid['skill_mode'])) $keep['skill_mode'] = $valid['skill_mode'];
@@ -291,18 +299,36 @@ function ab_past(array $params): array {
 }
 
 /**
- * The sample queries: the professional domains of the landing page (HOME_DOMAINS), each as a link to the
- * builder with the parameters that pages/home.php builds (`family[]`, plus `cor[]` for the split of "tehnic").
- * `current` is true when $key is the search key of that domain.
- *
- * @return list<array{key:string,label:string,icon:string,params:array,href:string,current:bool}>
+ * home_combos(), kept in a file in the temp directory for as long as the database file does not change. The list
+ * runs about ten count queries (0.2 s on the full export), and the builder asks for it on every change of a filter.
+ * The key is the path, the size and the time of the database; a new export gives a new file. A missing or unwritable
+ * temp directory only costs the queries.
  */
-function ab_samples(string $key): array {
+function ab_combos(): array {
+    static $mem = null;
+    if ($mem !== null) return $mem;
+    $db = getenv('POSTURI_DB') ?: __DIR__ . '/../posturi.sqlite';
+    $file = sys_get_temp_dir() . '/posturi-combos-' . md5($db . '|' . (string)@filemtime($db) . '|' . (string)@filesize($db)) . '.json';
+    $j = is_file($file) ? json_decode((string)@file_get_contents($file), true) : null;
+    if (!is_array($j)) {
+        $j = home_combos();
+        $tmp = $file . '.' . getmypid();
+        if (@file_put_contents($tmp, json_encode($j, JSON_UNESCAPED_UNICODE)) !== false) @rename($tmp, $file);
+    }
+    return $mem = $j;
+}
+
+/**
+ * The examples: the ready-made searches of the landing page (home_combos(): the same list, params and keys), as links to
+ * the builder. `current` is true when $key is the search key of the example. `n` is the count that the home page shows.
+ *
+ * @return list<array{title:string,params:array,n:int,key:string,href:string,current:bool}>
+ */
+function ab_examples(string $key): array {
     $out = [];
-    foreach (HOME_DOMAINS as $d) {
-        $params = ['family' => [$d['family']]] + (isset($d['cor']) ? ['cor' => $d['cor']] : []);
-        $k = search_key($params);
-        $out[] = ['key' => $d['key'], 'label' => $d['label'], 'icon' => $d['icon'], 'params' => $params,
+    foreach (ab_combos() as $c) {
+        $k = search_key($c['params']);
+        $out[] = ['title' => (string)$c['title'], 'params' => $c['params'], 'n' => (int)$c['n'], 'key' => $k,
                   'href' => '/alerte/nou/?' . $k, 'current' => $key !== '' && $k === $key];
     }
     return $out;
@@ -373,4 +399,131 @@ function ab_history(array $params, string $today): array {
 function ab_month_label(string $ym): string {
     static $names = ['', 'ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
     return $names[(int)substr($ym, 5, 2)] . ' ' . substr($ym, 0, 4);
+}
+
+/** Short month names of the x axis of the charts. */
+const AB_MONTH_SHORT = ['', 'ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** The top of a count axis: 1, 2 or 5 times a power of ten, at least 4 (the middle gridline is then a whole number). */
+function ab_nice_max(int $v): int {
+    if ($v <= 4) return 4;
+    $e = 10 ** (int)floor(log10($v));
+    $f = $v / $e;
+    return (int)(($f <= 1 ? 1 : ($f <= 2 ? 2 : ($f <= 5 ? 5 : 10))) * $e);
+}
+
+/**
+ * The geometry of the two charts of the history (ALERT-BUILDER-V3), in one 380 x 150 box each, on the same month axis.
+ * No absolute minimum or maximum: the ranges reach 4.5 times the starting pay, so the extremes are outliers.
+ * Chart "n": the postings of each month (a line from 0). Chart "pay": the median net pay, the starting and the maximum
+ * median, with a band between; a month with no figure is a gap. The current month is partial: a hollow point and a
+ * dashed last segment.
+ *
+ * @param list<array<string,mixed>> $months rows of ab_history()['months']
+ */
+function ab_charts(array $months): array {
+    [$w, $h, $x0, $x1, $top, $bot] = [380, 150, 38, 304, 14, 112];
+    $m = count($months);
+    $x = static fn(int $i): float => round($m > 1 ? $x0 + $i * ($x1 - $x0) / ($m - 1) : ($x0 + $x1) / 2, 2);
+    $xs = [];
+    foreach ($months as $i => $mo) $xs[] = ['x' => $x($i), 'label' => AB_MONTH_SHORT[(int)substr($mo['month'], 5, 2)], 'partial' => (bool)$mo['partial']];
+    $fmt = static fn(int $v): string => number_format($v, 0, ',', '.');
+    $label = static fn(array $mo): string => ab_month_label($mo['month']) . ($mo['partial'] ? ' (în curs)' : '');
+
+    // ---- the count ----
+    $top_n = ab_nice_max(max(array_column($months, 'n')));
+    $yn = static fn(float $v): float => round($top + (1 - $v / $top_n) * ($bot - $top), 2);
+    $np = [];
+    foreach ($months as $i => $mo) {
+        $np[] = ['x' => $x($i), 'y' => $yn($mo['n']), 'partial' => $mo['partial'],
+                 'title' => $label($mo) . ': ' . ($mo['n'] === 1 ? '1 anunț' : $fmt($mo['n']) . ' anunțuri')];
+    }
+    $n = ['ticks' => array_map(fn($v) => ['y' => $yn($v), 'label' => $fmt((int)$v)], [0, $top_n / 2, $top_n]), 'points' => $np];
+
+    // ---- the pay ----
+    $vals = [];
+    foreach ($months as $mo) {
+        if ($mo['net'] === null) continue;
+        $vals[] = $mo['net'];
+        $vals[] = max($mo['net'], (int)$mo['net_hi']);
+    }
+    $pay = ['ticks' => [], 'points' => [], 'has' => (bool)$vals, 'labels' => []];
+    if ($vals) {
+        $lo = (int)(floor(min($vals) * 0.92 / 500) * 500);
+        $hi = (int)(ceil(max($vals) * 1.06 / 500) * 500);
+        if ($hi - $lo < 1000) $hi = $lo + 1000;
+        $yp = static fn(float $v): float => round($top + ($hi - $v) / ($hi - $lo) * ($bot - $top), 2);
+        $pay['ticks'] = array_map(fn($v) => ['y' => $yp($v), 'label' => $fmt((int)round($v))], [$lo, ($lo + $hi) / 2, $hi]);
+        $last = null;
+        foreach ($months as $i => $mo) {
+            if ($mo['net'] === null) { $pay['points'][] = null; continue; }
+            $hi_v = max($mo['net'], (int)$mo['net_hi']);
+            $pay['points'][] = ['x' => $x($i), 'y' => $yp($mo['net']), 'y_hi' => $yp($hi_v), 'partial' => $mo['partial'],
+                'title_lo' => $label($mo) . ': salariu net de început ' . $fmt($mo['net']) . ' lei',
+                'title_hi' => $label($mo) . ': salariu net maxim ' . $fmt($hi_v) . ' lei'];
+            $last = $i;
+        }
+        // The direct labels, at the right end of the last month that has a figure; 12 units apart at least.
+        if ($last !== null) {
+            $p = $pay['points'][$last];
+            $ly_hi = $p['y_hi'];
+            $ly_lo = $p['y'];
+            if ($ly_lo - $ly_hi < 12) {
+                $mid = ($ly_lo + $ly_hi) / 2;
+                $ly_hi = $mid - 6;
+                $ly_lo = $mid + 6;
+            }
+            $pay['labels'] = [['x' => $p['x'] + 7, 'y' => round($ly_hi + 4, 2), 'text' => 'maxim'],
+                              ['x' => $p['x'] + 7, 'y' => round($ly_lo + 4, 2), 'text' => 'de început']];
+        }
+    }
+    return ['w' => $w, 'h' => $h, 'x0' => $x0, 'x1' => $x1, 'bot' => $bot, 'xs' => $xs, 'n' => $n, 'pay' => $pay];
+}
+
+/**
+ * Path data of a line through points, in runs: a `null` point ends a run (a gap). The last segment of a run that ends in a
+ * partial month is returned apart, to be dashed. `$key` is the field that holds the y value.
+ *
+ * @param list<array<string,mixed>|null> $pts
+ * @return array{0:string,1:string} [solid path, dashed path]
+ */
+function ab_line_paths(array $pts, string $key = 'y'): array {
+    $solid = '';
+    $dash = '';
+    $run = [];
+    $flush = function () use (&$run, &$solid, &$dash, $key): void {
+        $c = count($run);
+        if ($c >= 2) {
+            $cut = !empty($run[$c - 1]['partial']) ? $c - 1 : $c;
+            if ($cut >= 2) $solid .= 'M' . implode(' L', array_map(fn($p) => $p['x'] . ',' . $p[$key], array_slice($run, 0, $cut))) . ' ';
+            if ($cut < $c) $dash .= 'M' . $run[$c - 2]['x'] . ',' . $run[$c - 2][$key] . ' L' . $run[$c - 1]['x'] . ',' . $run[$c - 1][$key] . ' ';
+        }
+        $run = [];
+    };
+    foreach ($pts as $p) {
+        if ($p === null) { $flush(); continue; }
+        $run[] = $p;
+    }
+    $flush();
+    return [trim($solid), trim($dash)];
+}
+
+/** Path data of the band between the starting and the maximum median, one closed shape for each run of months with a figure. */
+function ab_band_path(array $pts): string {
+    $out = '';
+    $run = [];
+    $flush = function () use (&$run, &$out): void {
+        if (count($run) >= 2) {
+            $up = array_map(fn($p) => $p['x'] . ',' . $p['y_hi'], $run);
+            $down = array_map(fn($p) => $p['x'] . ',' . $p['y'], array_reverse($run));
+            $out .= 'M' . implode(' L', $up) . ' L' . implode(' L', $down) . ' Z ';
+        }
+        $run = [];
+    };
+    foreach ($pts as $p) {
+        if ($p === null) { $flush(); continue; }
+        $run[] = $p;
+    }
+    $flush();
+    return trim($out);
 }

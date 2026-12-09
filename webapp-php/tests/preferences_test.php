@@ -191,7 +191,7 @@ run_suite('markup: identity attributes and real buttons on list, employer and de
     assert_same(1, substr_count($list, 'id="i-bookmark"'), 'sprite defined once per page');
     assert_same(1, $x->query('//*[@data-pref-banner]')->length, 'one banner placeholder in the results');
     assert_contains('Numărul rezultatelor include anunțurile ascunse în acest browser.', $list, 'results-count help copy');
-    assert_contains('Salvate', $x->query('//nav[@aria-label="Navigare principală"]//a[@href="/salvate/"]')->item(0)->textContent ?? '', 'shared nav links to /salvate/');
+    assert_contains('Urmărește', $x->query('//nav[@aria-label="Navigare principală"]//a[@href="/salvate/"]')->item(0)->textContent ?? '', 'shared nav links to /salvate/');
     assert_same(1, $x->query('//*[@data-saved-count]')->length, 'nav count slot');
     assert_same(1, substr_count($list, '/static/saved.js'), 'script loaded once by the layout');
     assert_contains('Salvarea și ascunderea anunțurilor se păstrează în browser și necesită JavaScript', $list, 'no-JS explanation');
@@ -240,7 +240,7 @@ run_suite('/salvate/ shell: layout, states, no export data, no indexing', functi
     assert_same(200, $st, '/salvate/ renders');
     assert_same(200, http($base, '/salvate')[0], '/salvate also routes');
     $x = xpath_for($html);
-    assert_same('Salvate', trim($x->query('//h1')->item(0)->textContent ?? ''), 'heading');
+    assert_same('Urmărește', trim($x->query('//h1')->item(0)->textContent ?? ''), 'heading');
     assert_contains('Salvările și anunțurile ascunse rămân în acest browser. Nu se sincronizează între dispozitive și se pot pierde dacă ștergi datele browserului.', $html, 'persistence copy always visible');
     assert_contains('noindex', $html, 'noindex');
     foreach (['flux', 'saved', 'hidden'] as $v) assert_same(1, $x->query('//a[@data-view-tab="' . $v . '"]')->length, "$v tab");

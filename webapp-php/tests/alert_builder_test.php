@@ -193,7 +193,18 @@ run_suite('/alerte/nou/?regime[]=militara: 0 active matches, a history, the key 
     assert_same(6, $x->query('//tr[@data-ab-month]')->length, 'six months, 2026-05 to 2026-10');
     $row = $x->query('//tr[@data-ab-month="2026-07"]/td');
     assert_same('5', trim($row->item(0)->textContent), 'July postings');
-    assert_true($x->query('//svg[@data-ab-chart]')->length === 1, '12 postings: a chart');
+    assert_same(2, $x->query('//svg[@data-ab-chart]')->length, '12 postings: two charts');
+    assert_same(1, $x->query('//svg[@data-ab-chart="n"]')->length, 'the count chart');
+    assert_same(1, $x->query('//svg[@data-ab-chart="pay"]')->length, 'the pay chart');
+    assert_same(1, $x->query('//details[@data-ab-values and not(@open)]//table[@data-ab-table]')->length, 'the table is in a closed <details>');
+    assert_contains('Vezi valorile pe luni', $x->query('//details[@data-ab-values]/summary')->item(0)->textContent, 'its summary');
+    // Each point has a title with the month and the exact value; the current month is partial (a hollow point).
+    assert_same(6, $x->query('//svg[@data-ab-chart="n"]/circle/title')->length, 'a title for each month');
+    assert_contains('iulie 2026: 5 anunțuri', $x->query('//svg[@data-ab-chart="n"]/circle/title')->item(2)->textContent, 'the exact value in the title');
+    assert_same(1, $x->query('//svg[@data-ab-chart="n"]/circle[contains(@class,"ab-dot-open")]')->length, 'the partial month is hollow');
+    assert_contains('(în curs)', $x->query('//svg[@data-ab-chart="n"]/circle[contains(@class,"ab-dot-open")]/title')->item(0)->textContent, 'and says so');
+    assert_same(2, $x->query('//svg[@data-ab-chart="pay"]//text[contains(@class,"ab-label")]')->length, 'the two lines have a direct label');
+    assert_same(3, $x->query('//svg[@data-ab-chart="pay"]/circle[contains(@class,"ab-dot-lo")]')->length, 'the three months with a pay figure have a point on the starting line; the others are gaps');
     assert_same(0, $x->query('//*[@data-ab-rare]')->length, 'not rare');
     $form = $x->query('//form[@data-follow-email]')->item(0);
     assert_true($form !== null && !$form->hasAttribute('hidden'), 'the email form of the follow block is open');
@@ -212,32 +223,59 @@ run_suite('/alerte/nou/?regime[]=militara: 0 active matches, a history, the key 
     assert_same(null, $list_href, '0 active matches: no list link');
 });
 
-run_suite('the sample queries carry the parameters of the domains of the landing page', function () use ($base) {
-    $samples = ab_samples('');
-    assert_same(count(HOME_DOMAINS), count($samples), 'one sample for each domain');
-    $by = array_column($samples, null, 'key');
-    assert_same('/alerte/nou/?family%5B%5D=IT', $by['it']['href'], 'IT: family only');
-    assert_same('/alerte/nou/?cor%5B%5D=7&family%5B%5D=tehnic', $by['meseriasi']['href'], 'tehnic split by the COR group 7');
-    foreach (HOME_DOMAINS as $d) {
-        $expect = ['family' => [$d['family']]] + (isset($d['cor']) ? ['cor' => $d['cor']] : []);
-        assert_same($expect, $by[$d['key']]['params'], $d['key'] . ': the parameters of pages/home.php');
-        assert_true(al_parse_key(search_key($expect), true) !== null, $d['key'] . ': the key is valid for an alert');
+run_suite('the examples are the ready-made searches of the landing page: the same params, the same keys', function () use ($base) {
+    $home = home_combos();
+    $ex = ab_examples('');
+    assert_true(count($home) >= 1, 'the fixture has ready-made searches');
+    assert_same(count($home), count($ex), 'one example for each ready-made search');
+    foreach ($home as $i => $c) {
+        assert_same($c['params'], $ex[$i]['params'], $c['title'] . ': the params of the home page');
+        assert_same(search_key($c['params']), $ex[$i]['key'], $c['title'] . ': the key of the home page and of the list');
+        assert_same('/alerte/nou/?' . search_key($c['params']), $ex[$i]['href'], $c['title'] . ': the link');
+        assert_same((int)$c['n'], $ex[$i]['n'], $c['title'] . ': the count of the home page');
+        // The builder keeps every parameter of the example: a valid key, and the same key after ab_filters().
+        $kept = ab_filters(validated_query($c['params'])[0]);
+        assert_same(search_key($c['params']), search_key($kept), $c['title'] . ': ab_filters() keeps the whole search (exclusions too)');
+        assert_true(al_parse_key(search_key($c['params']), true) !== null, $c['title'] . ': the key is valid for an alert');
     }
-    $cur = array_column(ab_samples(search_key(['family' => ['IT']])), 'current', 'key');
-    assert_same(['it'], array_keys(array_filter($cur)), 'only the sample of the current key is current');
-    [, $body] = http_page($base, '/alerte/nou/?family%5B%5D=IT');
+    $cur = array_filter(array_column(ab_examples($ex[0]['key']), 'current', 'key'));
+    assert_same([$ex[0]['key']], array_keys($cur), 'only the example of the current key is current');
+    assert_same(0, count(array_filter(array_column(HOME_DOMAINS, 'key'), fn($k) => str_contains(json_encode($ex), '"' . $k . '"'))), 'the professional domains are not examples');
+
+    // With no filter the examples are open; the links are plain links to the builder.
+    [, $body] = http_page($base, '/alerte/nou/');
     $x = xp($body);
-    assert_same(1, $x->query('//a[@data-ab-sample and @aria-current="true"]')->length, 'one marked sample');
-    assert_same('it', $x->query('//a[@data-ab-sample and @aria-current="true"]')->item(0)->getAttribute('data-ab-sample'), 'it is IT');
-    assert_same(1, $x->query('//a[@data-ab-sample="sanatate"]')->length, 'a link for Sănătate');
+    assert_same(1, $x->query('//details[@data-ab-examples and @open]')->length, 'no filter: the examples are open');
+    assert_same(count($home), $x->query('//details[@data-ab-examples]//a[@data-ab-example]')->length, 'the links');
+    assert_same(0, $x->query('//details[@data-ab-examples]//svg')->length, 'text only: no icon');
+    assert_contains('Exemple', trim($x->query('//details[@data-ab-examples]/summary')->item(0)->textContent), 'the control "Exemple"');
+    // With a filter they are closed, and the word at the end of the intro opens them.
+    [, $body] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj');
+    $x = xp($body);
+    assert_same(0, $x->query('//details[@data-ab-examples and @open]')->length, 'a filter: the examples are closed');
+    assert_same(1, $x->query('//details[@data-ab-examples]/summary')->length, 'the control stays');
     // A fragment for HTMX: the id of the target selects it.
-    [, $frag] = http_page($base, '/alerte/nou/?family%5B%5D=IT&org.htmx.cache-buster=ab-result');
+    [, $frag] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj&org.htmx.cache-buster=ab-result');
     assert_not_contains('<html', $frag, 'the fragment has no page');
     assert_not_contains('data-ab-form', $frag, 'the right column does not carry the form');
     assert_contains('id="ab-result"', $frag, 'the right column');
-    [, $main_frag] = http_page($base, '/alerte/nou/?family%5B%5D=IT&org.htmx.cache-buster=ab-main');
-    assert_contains('data-ab-form', $main_frag, 'a sample swaps the form too');
+    [, $main_frag] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj&org.htmx.cache-buster=ab-main');
+    assert_contains('data-ab-form', $main_frag, 'an example swaps the form too');
     assert_not_contains('<html', $main_frag, 'the region has no page');
+});
+
+run_suite('parameters outside the form (the exclusions of an example): a hidden input and a chip, the same key', function () use ($base) {
+    $params = ['salary_bucket' => ['net-peste-5000'], 'isced_not' => ['09_sanatate_asistenta_sociala'], 'family_not' => ['sănătate']];
+    $key = search_key($params);
+    [, $body] = http_page($base, '/alerte/nou/?' . $key);
+    $x = xp($body);
+    assert_same(1, $x->query('//form[@data-ab-form]//input[@type="hidden" and @name="family_not[]" and @value="sănătate"]')->length, 'family_not is a hidden input of the form');
+    assert_same(1, $x->query('//form[@data-ab-form]//input[@type="hidden" and @name="isced_not[]"]')->length, 'isced_not too');
+    assert_same(0, $x->query('//form[@data-ab-form]//input[@name="family_not[]" and @type="checkbox"]')->length, 'no control for an exclusion');
+    assert_same(1, $x->query('//*[@data-ab-summary]//a[@data-chip-param="family_not" and @data-chip-value="sănătate"]')->length, 'a chip with its ×');
+    assert_same(1, $x->query('//*[@data-ab-summary]//a[@data-chip-param="isced_not"]')->length, 'a chip for isced_not');
+    $cheie = $x->query('//form[@data-follow-email]//input[@name="cheie"]')->item(0)?->getAttribute('value');
+    assert_same($key, $cheie, 'the key of the follow block is the key of the example (and of the home page)');
 });
 
 run_suite('the rows: at most 30 active and 30 past, a link to our page or to the source, no follow block without a key', function () use ($base) {
@@ -310,6 +348,17 @@ run_suite('the links to the builder', function () use ($base) {
     [, $list] = http_page($base, '/posturi/');
     assert_contains('Nu găsești o opțiune?', $list, 'end of the filter list');
     assert_contains('href="/alerte/nou/"', $list, 'link at the end of the filter list');
+    // ALERT-BUILDER-V3 (part D): the builder is promoted.
+    assert_contains('Construiește-ți propria căutare și urmărește-o', $home_page = http_page($base, '/')[1], 'the home page');
+    assert_same(1, xp($home_page)->query('//*[@data-home-build-link]/a[@href="/alerte/nou/"]')->length, 'one line under the ready-made searches');
+    assert_same(1, xp($saved)->query('//*[@data-ab-cta]/p/a[@href="/alerte/nou/"]')->length, '/salvate/: the call to action (the script shows it when the reader has no key)');
+    assert_contains('Construiește o căutare și primește anunțurile noi', $saved, 'its text');
+    assert_same(1, xp($saved)->query('//*[@data-ab-plain]/a[@href="/alerte/nou/"]')->length, '/salvate/: the plain link');
+    assert_same(1, xp($list)->query('//*[@data-ab-history]/a[@href="/alerte/nou/"]')->length, 'the follow block of the list: the history of this search');
+    assert_contains('Vezi istoricul acestei căutări', $list, 'its text');
+    [, $bld] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj');
+    assert_not_contains('Vezi istoricul acestei căutări', $bld, 'not on the builder itself');
+    assert_same('Urmărește', trim(xp($list)->query('//nav[@aria-label="Navigare principală"]/a[@href="/salvate/"]')->item(0)->textContent), 'the masthead item');
 });
 
 run_suite('the filter list renders the options without postings, hidden, and one toggle', function () use ($base) {

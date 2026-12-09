@@ -14,7 +14,7 @@ not current acceptance thresholds.
 
 ## Pinz notes widget (owner request, 2026-12-08)
 
-- [ ] Install Pinz from jsDelivr (`@1`), `data-site="posturi"`, and add the privacy text. Brief: `docs/briefs/2026-12-08-zeus-pinz-cdn.md` (from Zeus, committed). Report to the Zeus session.
+- [ ] **Postponed (owner, 2026-12-09): the site already has a feedback widget. Do not start without the owner.** Install Pinz from jsDelivr (`@1`), `data-site="posturi"`, and add the privacy text. Brief: `docs/briefs/2026-12-08-zeus-pinz-cdn.md` (from Zeus, committed). Report to the Zeus session.
 
 ## Beta weekend — decisions of 2026-10-16
 

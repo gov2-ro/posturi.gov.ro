@@ -46,7 +46,7 @@ test('a note from the list: editor, save, shown under the row, counted as saved'
   await expect(btn).toBeFocused();
   await expect(row(page, 1001).locator('[data-note-view]')).toContainText('Termenul din listă e greșit');
   await expect(page.locator('#pref-live')).toContainText('Notiță salvată');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
+  await expect(page.locator('[data-saved-count]')).toBeHidden();   // the masthead counts new postings, not notes
   // The bookmark is untouched: the note alone puts the posting in Salvate.
   await expect(row(page, 1001).locator('[data-pref="save"]')).toHaveAttribute('aria-pressed', 'false');
   const r = Object.values((await stored(page)).records)[0];

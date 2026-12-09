@@ -203,6 +203,9 @@
   /* htmx loading indicator */
   #results { transition: opacity 160ms ease; }
   #results.htmx-request { opacity: 0.65; }
+  /* ALERT-BUILDER-UI: the right column of /alerte/nou/ dims while a request is on its way. */
+  #ab-rest { transition: opacity 160ms ease; }
+  #ab-rest.htmx-request { opacity: 0.65; }
 
   /* 261016: no boxes. Rows are separated by a hairline and whitespace, and the
      whole row is the link: .pg-link's ::after covers the row (li is relative),
@@ -582,6 +585,17 @@
     outline: 2px solid rgb(var(--c-ink));
     outline-offset: 1px;
   }
+  /* ALERT-BUILDER-V4: the same map as a selector. One checkbox over each tile (opacity 0, so that a click and Space reach it);
+     a ticked tile is filled with `gov`; the focus ring is the outline of the tile. Local; the DS has no such component. */
+  .pg-tiles { @apply grid max-w-sm gap-[3px]; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .pg-tile {
+    @apply relative flex aspect-square min-w-0 cursor-pointer items-center justify-center rounded border border-line bg-surface
+           text-[11px] font-semibold leading-none text-ink;
+  }
+  .pg-tile input { @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0; }
+  .pg-tile:hover { @apply border-ink; }
+  .pg-tile:has(input:checked) { @apply border-gov bg-gov text-on-gov; }
+  .pg-tile:has(input:focus-visible) { outline: 2px solid rgb(var(--c-focus)); outline-offset: 1px; z-index: 1; }
   /* Legend swatches use the same steps. */
   .pg-map-swatch { @apply block h-3.5 w-3.5 rounded border border-line; background-color: rgb(var(--c-surface)); }
   .pg-map-swatch[data-step="0"] { background-image: linear-gradient(rgb(var(--c-gov) / 0.12), rgb(var(--c-gov) / 0.12)); }
@@ -675,6 +689,28 @@
   .pg-chart-sq { display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.375rem; background: rgb(var(--pg-c, var(--c-chart-1))); }
   .pg-chart-sq.pg-c-other { background: rgb(var(--c-cat-rest)); }
   .pg-chart-legend { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.25rem; font-size: 0.875rem; line-height: 1.5rem; }
+}
+
+/* ALERT-BUILDER-V3 (partials/history_stats.php): the two line charts of the alert builder. The count line is the strongest stroke
+   on the page (the DS blue, 3 units in a 380-wide box); the pay lines are thinner, with a light band between them. A line gets a
+   direct label, not a legend. The current month (partial) has a hollow point and a dashed last segment. Text is in the box
+   units: the box is 380 wide, so on a phone (320 px) a 12-unit label is about 10 px. */
+@layer components {
+  .ab-incomplete { fill: rgb(var(--c-sunken)); }
+  .ab-grid { stroke: rgb(var(--c-line)); stroke-width: 1; }
+  .ab-axis { fill: rgb(var(--c-ink-muted)); font-size: 12px; }
+  .ab-axis-small { font-size: 10px; }
+  .ab-label { fill: rgb(var(--c-ink)); }
+  .ab-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .ab-line-n { stroke: rgb(var(--c-cat-1)); stroke-width: 3.5; }
+  .ab-line-lo { stroke: rgb(var(--c-cat-1)); stroke-width: 2; }
+  .ab-line-hi { stroke: rgb(var(--c-cat-2)); stroke-width: 2; }
+  .ab-dash { stroke-dasharray: 4 4; }
+  .ab-band { fill: rgb(var(--c-cat-1) / 0.12); stroke: none; }
+  .ab-dot-n { fill: rgb(var(--c-cat-1)); stroke: rgb(var(--c-cat-1)); stroke-width: 2; }
+  .ab-dot-lo { fill: rgb(var(--c-cat-1)); stroke: rgb(var(--c-cat-1)); stroke-width: 2; }
+  .ab-dot-hi { fill: rgb(var(--c-cat-2)); stroke: rgb(var(--c-cat-2)); stroke-width: 2; }
+  .ab-dot-open { fill: rgb(var(--c-surface)); }
 }
 
 /* 2026-11-24 (ANOMALY-PUBLIC, /anomalii/): a table of contents with groups, checks and counts, and a source quote.

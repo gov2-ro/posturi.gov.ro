@@ -814,88 +814,8 @@ if ($is_htmx && !isset($_GET['page'])) require __DIR__ . '/../partials/facets.ph
     </div>
   </form>
 
-  <?php /* UX-04-FEEDS, 261116: the one subscription block. Outside #filter-form
-     (it holds its own email form, and forms cannot nest) and outside the white
-     results box. With no filters (the landing) it stays here, open. For a
-     search, the script hides it here and shows it in #follow-dialog when the
-     reader presses "Urmărește". Without JavaScript it is always here, open.
-     It is never inside #results, so HTMX never rebuilds it; syncFeedLinks()
-     keeps every href in step with the address bar. Hrefs are server-rendered
-     from the same filters (feed_url()), so the links are right without
-     JavaScript too. Saved/hidden announcements are browser-local and are never
-     part of these URLs. */
-     $ics_abs = site_origin() . feed_url('posturi.ics');
-     require_once __DIR__ . '/../inc/alerts_view.php'; ?>
-  <section id="urmareste" aria-labelledby="urmareste-title" class="follow-block">
-    <div class="flex items-start justify-between gap-3">
-      <h2 id="urmareste-title" class="text-base font-semibold text-ink">Urmărește anunțurile noi</h2>
-      <button type="button" data-follow-close hidden aria-label="Închide"
-              class="pref-btn my-0"><svg class="pref-ico" aria-hidden="true"><use href="#i-close"/></svg></button>
-    </div>
-    <div id="urmareste-linkuri" class="mt-2 text-xs text-ink-muted">
-      <?php /* The three feeds on one row. The name is the link; the icon-only
-         button beside it copies that link (its aria-label says which). */ ?>
-      <ul class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <?php foreach ([['posturi.rss', 'RSS', 'i-feed'], ['posturi.atom', 'Atom', 'i-feed'], ['posturi.ics', 'Calendar iCal', 'i-calendar']] as [$feed_file, $feed_label, $feed_icon]): ?>
-        <li class="inline-flex items-center gap-1">
-          <a data-feed="<?= e($feed_file) ?>" href="<?= e(feed_url($feed_file)) ?>" class="inline-flex items-center gap-1.5 py-1 text-sm text-gov hover:underline"><svg class="sub-ico" aria-hidden="true"><use href="#<?= $feed_icon ?>"/></svg><?= e($feed_label) ?></a>
-          <button type="button" data-copy="<?= e($feed_file) ?>" hidden
-                  aria-label="Copiază linkul <?= e($feed_label) ?>" title="Copiază linkul <?= e($feed_label) ?>"
-                  class="pref-btn my-0"><svg class="sub-ico" aria-hidden="true"><use href="#i-copy"/></svg></button>
-        </li>
-        <?php endforeach; ?>
-      </ul>
-      <p id="feed-copy-status" role="status" aria-live="polite" class="mt-1 min-h-4 text-ink"></p>
-      <label id="feed-copy-fallback" hidden class="mt-1 block">
-        <span class="block">Copiază manual adresa:</span>
-        <input id="feed-copy-url" type="text" readonly
-               class="mt-1 w-full rounded border border-line-strong bg-sunken px-2 py-1 font-mono text-xs text-ink focus:border-gov focus:outline-none focus:ring-1 focus:ring-focus">
-      </label>
-
-      <?php /* Calendar subscription. `posturi.ics` is a live query, not a
-         download — the browser only saves it because of the .ics filename.
-         The feed names the calendar from the filters (feed_calendar_name()). */ ?>
-      <div class="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-line pt-3">
-        <span class="font-semibold uppercase tracking-widest">Calendar</span>
-        <a id="gcal-link" data-gcal
-           href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl?url=<?= e(rawurlencode($ics_abs)) ?>"
-           target="_blank" rel="noopener"
-           class="inline-flex items-center gap-1.5 py-1 text-gov hover:underline"><svg class="sub-ico" aria-hidden="true"><use href="#i-calendar-add"/></svg>Adaugă în Google Calendar</a>
-        <a id="webcal-link" data-webcal
-           href="<?= e(preg_replace('#^https?://#', 'webcal://', $ics_abs)) ?>"
-           class="inline-flex items-center gap-1.5 py-1 text-gov hover:underline"><svg class="sub-ico" aria-hidden="true"><use href="#i-calendar-add"/></svg>Abonare (Apple / Outlook)</a>
-      </div>
-
-      <?php /* UX-14 email alert, straight from the search: the same POST as
-         /alerte/abonare/ (which answers it), so the search does not have to be
-         saved first. A subscription needs a search key, so this part shows only
-         for a search; the script fills the key, sort and label on every sync. */ ?>
-      <form data-follow-email hidden method="post" action="/alerte/abonare/"
-            class="mt-3 border-t border-line pt-3">
-        <input type="hidden" name="cheie" value="">
-        <input type="hidden" name="sort" value="">
-        <input type="hidden" name="nume" value="">
-        <div class="sr-only" aria-hidden="true">
-          <label for="fl-website">Nu completa acest câmp</label>
-          <input type="text" id="fl-website" name="website" value="" tabindex="-1" autocomplete="off">
-        </div>
-        <label for="fl-email" class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-widest"><svg class="sub-ico" aria-hidden="true"><use href="#i-mail"/></svg>Email</label>
-        <div class="mt-1 flex flex-wrap items-center gap-2">
-          <input type="email" id="fl-email" name="email" required maxlength="254" autocomplete="email" inputmode="email"
-                 placeholder="adresa@exemplu.ro"
-                 class="h-9 w-64 max-w-full rounded border border-line-strong bg-surface px-2 text-sm text-ink focus:border-gov focus:outline-none focus:ring-1 focus:ring-focus">
-          <button type="submit" class="h-9 rounded border border-gov bg-gov px-3 text-sm font-medium text-on-gov focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">Abonează-mă</button>
-        </div>
-        <?= al_consent_html() ?>
-      </form>
-
-      <ul id="feed-limits" class="mt-3 list-disc space-y-1 pl-4 leading-snug">
-        <li>RSS/Atom: cele mai noi <?= FEED_ITEM_LIMIT ?> de anunțuri care corespund filtrelor. Calendar: primele <?= FEED_CAL_LIMIT ?> cu dată disponibilă, în ordinea termenului.</li>
-        <li>Cât de des se reîmprospătează o abonare este hotărât de cititorul de fluxuri sau de aplicația de calendar, nu de acest site. Un fișier ICS descărcat sau importat este doar o copie de moment.</li>
-        <li>Fluxurile nu sunt o arhivă completă: într-o căutare cu multe rezultate noi pot lipsi anunțuri apărute între două verificări. Nu trimit notificări imediate.</li>
-      </ul>
-    </div>
-  </section>
+  <?php /* The subscription block: partials/follow_block.php (also used by the alert builder). Its comment says where it sits and why. */
+     require __DIR__ . '/../partials/follow_block.php'; ?>
 
   <?php /* The dialog that shows #urmareste for a search (the script moves the
      block in on open and back on close), and the bottom copy of the group. */ ?>
@@ -905,6 +825,8 @@ if ($is_htmx && !isset($_GET['page'])) require __DIR__ . '/../partials/facets.ph
 
 <?php /* ALERT-BUILDER (phase 3): the toggle for the options with no posting (partials/facets.php). */ ?>
 <script src="/static/facet-empty.js?v=<?= @filemtime(__DIR__ . '/../static/facet-empty.js') ?: '1' ?>" defer></script>
+<?php /* The feed links and the copy buttons of the subscription block (also used by the alert builder). Not deferred: the script below calls it at once. */ ?>
+<script src="/static/feed-links.js?v=<?= @filemtime(__DIR__ . '/../static/feed-links.js') ?: '1' ?>"></script>
 
 <script>
 (function () {
@@ -1311,87 +1233,16 @@ if ($is_htmx && !isset($_GET['page'])) require __DIR__ . '/../partials/facets.ph
   });
 
   // ---- Export links follow the active filters ----
-  //
-  // The export block sits below #results and outside it, so — unlike the result
-  // list and the facet counts — it is never re-rendered on a filter change.
-  // Without this the Atom/JSON/iCal hrefs keep the query string from the last
-  // full page load, and subscribing after narrowing the filters hands you a
-  // feed of whatever you were looking at before — silently, since the link
-  // still works. `page` and `sort` are dropped for the same reason feed_url()
-  // drops them server-side.
+  // static/feed-links.js builds the hrefs from the address bar and owns the copy buttons (the block is outside
+  // #results, so the list never re-renders it). The two calls below are the part that only the list has.
   function syncFeedLinks() {
-    // Looked up on every call: a history restore replaces the body, and a
-    // NodeList collected at init would then point at detached links.
-    var feedLinks   = document.querySelectorAll('[data-feed]');
-    var gcalLink    = document.querySelector('[data-gcal]');
-    var webcalLink  = document.querySelector('[data-webcal]');
-    var params = new URLSearchParams(location.search);
-    params.delete('page');
-    params.delete('sort');
-    params.delete('title');   // old calendar links; feed_url() drops it too
-    // The filter form serialises an emptied search box as `q=`; an empty value
-    // selects nothing, so keep it out of subscription URLs.
-    Array.from(params.keys()).forEach(function (k) {
-      if (params.getAll(k).every(function (v) { return v === ''; })) params.delete(k);
-    });
-    var qs = params.toString();
-    feedLinks.forEach(function (a) {
-      a.setAttribute('href', '/' + a.dataset.feed + (qs ? '?' + qs : ''));
-    });
-
-    var icsPath = '/posturi.ics' + (qs ? '?' + qs : '');
-
-    var icsAbs = location.origin + icsPath;
-    if (gcalLink) {
-      gcalLink.setAttribute('href',
-        'https://calendar.google.com/calendar/u/0/r/settings/addbyurl?url=' + encodeURIComponent(icsAbs));
-    }
-    if (webcalLink) webcalLink.setAttribute('href', icsAbs.replace(/^https?:/, 'webcal:'));
-
-    // Copy buttons need script (the clipboard), so they ship hidden. A copied
-    // address is stale once the filters move: clear the notice and the manual
-    // fallback rather than leave an old URL on screen.
-    document.querySelectorAll('[data-copy]').forEach(function (b) { b.hidden = false; });
-    var fb = document.getElementById('feed-copy-fallback');
-    var st = document.getElementById('feed-copy-status');
-    if (fb) fb.hidden = true;
-    if (st) st.textContent = '';
+    window.PosturiFeedLinks.sync();
 
     // UX-15: the saved-search toggle and notice follow the address bar too.
     // searches.js loads deferred and syncs itself on load; this covers later pushes.
     if (window.PosturiSearches) window.PosturiSearches.sync();
     if (typeof syncFollow === 'function') syncFollow();
   }
-
-  // ---- Copy a subscription link ----
-  // The URL is the one in the link's current href (so it carries the encoded
-  // filters exactly as the reader will request them), made absolute. If the
-  // clipboard is unavailable or refuses, the same URL is shown selected.
-  document.addEventListener('click', function (ev) {
-    var btn = ev.target.closest && ev.target.closest('[data-copy]');
-    if (!btn) return;
-    var link = document.querySelector('[data-feed="' + btn.dataset.copy + '"]');
-    if (!link) return;
-    var url = location.origin + link.getAttribute('href');
-    var status = document.getElementById('feed-copy-status');
-    var fb = document.getElementById('feed-copy-fallback');
-    var input = document.getElementById('feed-copy-url');
-    function showUrl() {
-      if (!input || !fb) return;
-      input.value = url;
-      fb.hidden = false;
-      input.focus();
-      input.select();
-      if (status) status.textContent = 'Nu am putut copia automat; adresa este selectată mai jos.';
-    }
-    try {
-      if (!navigator.clipboard || !navigator.clipboard.writeText) { showUrl(); return; }
-      navigator.clipboard.writeText(url).then(function () {
-        if (fb) fb.hidden = true;
-        if (status) status.textContent = 'Link copiat: ' + link.textContent.trim() + '.';
-      }, showUrl);
-    } catch (err) { showUrl(); }
-  });
 
   // ---- 261116: "Salvează căutarea" + "Urmărește" -------------------------------
   // The landing (no filters) shows #urmareste in place, open, and no group. A
@@ -1436,6 +1287,11 @@ if ($is_htmx && !isset($_GET['page'])) require __DIR__ . '/../partials/facets.ph
     if (!inDialog) followBlock.hidden = isSearch;
     document.getElementById('urmareste-title').textContent =
       isSearch ? 'Urmărește această căutare' : 'Urmărește anunțurile noi';
+    var hist = followBlock.querySelector('[data-ab-history]');   // ALERT-BUILDER-V3: the same search in the builder
+    if (hist) {
+      hist.hidden = !isSearch;
+      hist.querySelector('a').setAttribute('href', '/alerte/nou/' + (isSearch ? '?' + key : ''));
+    }
     var mail = followBlock.querySelector('[data-follow-email]');
     if (mail) {
       mail.hidden = !isSearch;

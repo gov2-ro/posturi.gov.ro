@@ -79,6 +79,8 @@ if (!isset($_build_stamp)) {
   <script src="/static/searches.js?v=<?= @filemtime(__DIR__ . '/../static/searches.js') ?: '1' ?>" defer></script>
   <?php /* UX-FOLLOW-EMP: followed employers (`posturi.employers.v1`); a separate store again. */ ?>
   <script src="/static/employers.js?v=<?= @filemtime(__DIR__ . '/../static/employers.js') ?: '1' ?>" defer></script>
+  <?php /* ALERT-BUILDER-V3: the count in the masthead item "Urmărește" (new postings since the last visit of the Flux tab). After the stores above. */ ?>
+  <script src="/static/follow-count.js?v=<?= @filemtime(__DIR__ . '/../static/follow-count.js') ?: '1' ?>" defer></script>
   <?= $head_extra ?? '' ?>
 </head>
 <body class="min-h-screen flex flex-col font-sans">
@@ -147,13 +149,13 @@ if (!isset($_build_stamp)) {
     </p>
 
     <?php /* 2026-11-16 (UX-05): four links. "Pot aplica?" and Angajatori moved to the
-       landing page and the footer. The saved count is the browser-local number of
-       saved items (UX-09); it stays hidden until saved.js has read the state.
+       landing page and the footer. The count is the number of new postings since the
+       last visit of the Flux tab (static/follow-count.js); it stays hidden until the script has an answer.
        2026-11-18: below sm the links are in a column under the menu button. */ ?>
     <button type="button" class="pg-nav-toggle ml-auto" data-nav-toggle aria-controls="site-nav" hidden><?= icon('i-menu', 'h-5 w-5 shrink-0') ?>Meniu</button>
     <nav id="site-nav" aria-label="Navigare principală" class="g2-nav ml-auto">
       <a href="/posturi/">Posturi</a>
-      <a href="/salvate/"><?= icon('i-bell', 'pref-ico mr-1 shrink-0') ?>Salvate<span data-saved-count hidden class="ml-1 font-mono text-xs"></span></a>
+      <a href="/salvate/"><?= icon('i-bell', 'pref-ico mr-1 shrink-0') ?>Urmărește<span data-saved-count hidden class="ml-1 font-mono text-xs"></span></a>
       <a href="/statistici/">Statistici</a>
       <a href="/despre/">Despre</a>
     </nav>

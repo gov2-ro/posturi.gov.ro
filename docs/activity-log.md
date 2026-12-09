@@ -2,6 +2,89 @@
 
 ## 2026
 
+### 2026-12-09 — ALERT-BUILDER-V4: wide screens, county tiles, compact follow block (Sonnet, from the Opus brief)
+
+**Done**
+- `pages/alerts_builder.php`: from `xl` the page has no maximum width. `#ab-rest` is a CSS grid of two columns (follow block across both; Statistici left; Active acum and Anunțuri închise right). From `wide` (1800 px, new screen in `tailwind.config.js`) it has three columns. The filter column is `sticky top-0 max-h-screen overflow-y-auto` from `xl`. The HTML order is unchanged.
+- `partials/county_tiles_check.php`: „Județ” is the home tile map with one real checkbox over each tile (`judet[]`, slug). A ticked tile is filled with `gov`. „Toate județele” is a link (and an HTMX swap) to the same search without counties. A selected value with no tile stays as a hidden input. Local CSS `.pg-tiles` / `.pg-tile` in `assets/app.css`; no DS change.
+- `partials/follow_block.php`: one row of Salvează, RSS, Atom, Calendar (a `<details>` menu with Google, Apple/Outlook and the .ics link), Email (inline form, consent text under it) and „Cum să mă abonez?” (closed; the help and the three notes). With the alerts off: „Email: în curând” in the row, no yellow box. `static/searches.js` shows one word („Salvează”) on a button with `data-short`.
+- Specs changed because of the layout (behaviour kept): `alert_builder.spec.js` 66 and `feeds.spec.js` 256 open the calendar menu before they look at the Google and Apple links. `alert_builder.spec.js` 157 expects `judet[0]=cluj`, `judet[1]=bacau` in the RSS link: the tiles follow the map order, not the alphabet (the search key is still sorted).
+- New: `alert_builder_v4.spec.js`; new PHP suites in `alert_builder_test.php`.
+
+**Measured** (the layout, Cluj + Bacău, full data)
+- 1280 px: Statistici x 376, Active acum x 832, closed below it. 1920 px: three columns at x 376, 893, 1411. 2560 px: no overflow; the chart stops at 512 px.
+
+- Owner request, added to v4: the months before `HISTORY_COMPLETE_SINCE` (`'2026-09'`, new constant in `inc/alert_builder.php`; the same value as `API_STATS_COMPLETE_SINCE` in api.php on main, which Opus unifies at the merge) have a light band (`sunken`) with the label „colectare incompletă” in both charts, and a second note in the list under the charts. `ab_incomplete_note()` builds the sentence from the constant and the month names.
+
+**Decided**
+- The chart text is capped by the size of the chart (`max-w-lg`, 512 px: at most 1.35 times the base size), not drawn again for each width. Cost of the alternative: a script, or a second SVG.
+- The tiles keep the map order in the DOM (Tab follows the map), so the address bar can show `cluj` before `bacau`. Cost of the alphabetical order: the Tab order would jump across the map.
+
+### 2026-12-09 — Specs of the masthead count after version 3 (Sonnet)
+
+**Done**
+- Defect fixed in `static/follow-count.js`: on the Flux tab (a visible `[data-flux-panel]`) it sent a second `/flux.json` request. Now a visit resets `posturi.flux.seen`, shows (0) and sends no request (flux.js asks). This fixes flux.spec 266 and 560 unchanged.
+- Outdated expectations updated (the masthead shows new postings of saved searches and followed employers, not saved items): flux.spec 70, 124, 159, 209, 473 (a followed employer gives (0); none followed gives no count); saved.spec 57, 389, 414, 485 and notes.spec 27 (the count stays hidden: a bookmark or a note does not touch it); saved.spec 615 (nav count fits) now seeds one saved search and stubs `/flux.json` with 12 new rows, so the badge shows (12).
+- Full Playwright run: 1101 passed, 60 skipped, 3 failed (alerts.spec.js:54, TEST-ALERTS-PRIVACY-LINK, at three widths).
+
+### 2026-12-09 — The masthead count shows only from 1 (Sonnet, owner request)
+
+**Done**
+- `static/follow-count.js` hides the badge when the count is 0 and on a Flux visit. flux.spec and follow.spec expect the hidden badge. saved.spec 615 keeps `(12)`. New test in follow.spec.js: 3 newer rows show `(3)`; a Flux visit hides it.
+
+**Hard**
+- Below sm the nav is behind the menu button, so the new test checks `data-new-count`, not visibility.
+
+### 2026-12-09 — LIST-HISTORY: the history of a search on the list (Sonnet, from the Opus brief)
+
+**Done**
+- Route `/istoric/` (`pages/history_fragment.php`): validates the query as every page, keeps the builder parameters (`ab_filters()`), shows `partials/history_stats.php` and a link „Construiește o alertă din această căutare →”. Empty state with no filter; „Istoricul nu este disponibil acum.” with no history file. Default cache headers, `X-Robots-Tag: noindex`.
+- `partials/history_panel.php`: closed `<details>` in `result_list.php` after the chips, so each HTMX swap brings a new closed panel with the new key. `hx-trigger="toggle once"` loads the fragment. Without JavaScript, the opened panel shows a link to `/alerte/nou/?<key>`.
+- Tests: `alert_builder_test.php` (fragment, numbers equal the builder table, 400, empty, no history file, panel) and `list_history.spec.js`.
+
+**Measured** (full-2026-11-23, hist-1123, curl, 3 runs)
+- List `judet[]=cluj`: 473 251 B before, 473 832 B after (+581 B); about 0.52 s both. List `remote=1`: 192 996 B, 193 561 B (+565 B); about 0.52 s both.
+- Fragment `judet[]=cluj`: 11 839 B, 12 ms warm (first call 110 ms). Fragment `remote=1`: 3 909 B, 12 ms ("rar": under 10 postings).
+
+**Decided**
+- The panel shows only when a filter other than `q` is set. A `q`-only search would show the history of the whole file, as `q` is ignored. Cost of the alternative: a misleading chart.
+- The no-JavaScript link is inside the opened panel, not the summary: a link in a `<summary>` fights the toggle.
+
+### 2026-12-09 — ALERT-BUILDER-V3: examples, charts, „Urmărește” count, promotion (Sonnet, from the Opus brief)
+
+**Done**
+- `home_combos()` (helpers.php) is the old block of `pages/home.php`; the home page and `ab_examples()` both use it. `ab_combos()` caches it in the temp directory, keyed by the database path, size and time.
+- Exclusions (`*_not`) of an example are hidden inputs of the form (`ab_extra_params()`), each with a chip; the chip × removes the input.
+- `partials/history_stats.php` (input: `$hist`) holds the rare text, the count chart, the pay chart (starting and maximum median, band, direct labels), the notes and the closed table.
+- Masthead: „Urmărește”; `static/follow-count.js` counts postings of saved searches and followed employers published after the day of the last Flux visit (`posturi.flux.seen`); one `/flux.json` request an hour (`posturi.flux.count`).
+- `/salvate/` call to action (shown by script when no key), home line, and „Vezi istoricul acestei căutări” in the follow block.
+- Specs updated for the rename: home.spec.js, searches.spec.js (old count tests removed, new ones in follow.spec.js), home_test.php, preferences_test.php.
+
+**Measured**
+- Builder page, local full data: about 0.13 to 0.2 s, 166 KB empty, 207 KB with a filter. Without the combos cache the home counts cost about 0.2 s more.
+- `/flux.json` for 4 saved searches: 99 KB, 0.12 s, 170 rows.
+
+**Hard**
+- `flux.json` has the day of publication only. The count compares strictly after the day of the last visit, so postings of the same day are not counted.
+- `theme_test.php` fails in the worktree (icon source missing); it passes in main.
+
+**Decided**
+- `/salvate/` title and h1 changed to „Urmărește” to match the masthead; other pages still say „Salvate” in copy (not changed: out of scope).
+- Cache the combos in a file: the alternative costs 0.2 s per filter change.
+- The Flux reset lives in follow-count.js, not flux.js: one place for the `seen` rule.
+
+### 2026-12-09 — ALERT-BUILDER-UI: the builder in two columns, with rows and the follow block (Sonnet, from the Opus brief)
+
+**Done.**
+- Step 1, refactor of the list. `partials/follow_block.php` (the block `#urmareste`), `partials/chip_links.php` (the chips) and `static/feed-links.js` (`syncFeedLinks()` and the copy buttons; the list calls `PosturiFeedLinks.sync()`). The HTML of `/posturi/` and of a filtered list is the same as before (diffed against the main checkout, whitespace aside). Specs `feeds`, `searches`, `chips`: 34 pass.
+- Step 2, the builder. Sample queries from `HOME_DOMAINS` (`ab_samples()`, `family[]` and `cor[]` as `pages/home.php`; `aria-current` on the sample of the current key). Two columns from `lg` (grid 20rem + rest); below `lg` the order is samples, summary, filters, result. `#ab-result` has `display: contents`, so the summary and the right column swap together and still sit on both sides of the filters. A filter change swaps `#ab-result`; a sample swaps `#ab-main` (form and result, so one state). The server picks the fragment from the id of the HTMX target (`org.htmx.cache-buster`, as the list); the page is `no-store`. `hx-history="false"`: Back refetches the page, so the form agrees with the URL. `ab_active_rows()`, `ab_past()` (30 rows each; the link goes to our page when the id is in `job_postings` or `archived_postings` of the live database, else to the source with `rel="noopener"`). The follow block in the builder is rendered by the server (key and feed URLs from the filters); `static/alert-builder.js` only prepares the copy buttons, the bookmark and the label of the email form. Links from other pages read "Construiește o căutare".
+
+**Measured.** Local data (full export of 2026-11-23, history of 2026-11-23), `php -S`, best of 3: no filter 168 KB, 0.11 s; `judet[]=cluj` 201 KB, 0.17 s; `remote=1` 179 KB, 0.18 s; sample IT 195 KB, 0.11 s; sample "meseriași" (`family=tehnic`, `cor=7`) 203 KB, 0.17 s. Version 1: about 160 KB, 0.16 s. A filter change sends a fragment: 39 KB, 0.04 s (`judet[]=cluj`). All under the limit of 250 KB. The datalists of 600 values are not the main part (no filter: 168 KB).
+
+**Hard.** A selected value that the data lacks (IT in the test fixture) is still offered, because the form adds the chosen values; a test that looks for the option of a sample must not assume it. In the empty state there is no follow block, because `al_parse_key()` refuses an empty key.
+
+**Decided.** (1) The follow block of the builder takes its hrefs from the server and not from the address bar (`sync({ hrefs: false })`): the query string of the builder may hold parameters that are not filters. Cost: the list uses the address bar, the builder the server; both give the same hrefs for a normal URL. (2) A past row that the live database holds as open is dropped (it is in "Active acum"); the count "N anunțuri închise" counts the history only. (3) With JavaScript the left column is not swapped on a filter change (the form keeps its open groups and the focus); only a sample swaps it. (4) The email form is hidden and a note shows when `al_enabled()` is false.
+
 ### 2026-12-09 — ALERT-BUILDER built: the builder, history.sqlite and the toggle (Sonnet, from the Opus brief and its addendum)
 
 **Done.**

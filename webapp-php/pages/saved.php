@@ -13,7 +13,7 @@
  */
 declare(strict_types=1);
 
-$page_title = 'Salvate';
+$page_title = 'Urmărește';
 $meta_description = 'Anunțurile salvate și ascunse în acest browser.';
 $head_extra = '<meta name="robots" content="noindex">';
 
@@ -31,11 +31,19 @@ $tab = '-mb-px border border-transparent px-2 sm:px-4 py-2 text-ink-muted hover:
 require __DIR__ . '/../inc/header.php';
 ?>
 <div class="w-full px-4 sm:px-6 py-6" data-saved-page data-view="<?= e($view) ?>">
-  <h1 class="font-display text-[1.7rem] sm:text-[2rem] font-semibold italic leading-tight text-ink">Salvate</h1>
+  <h1 class="font-display text-[1.7rem] sm:text-[2rem] font-semibold italic leading-tight text-ink">Urmărește</h1>
 
   <p class="mt-3 max-w-2xl border border-info-line bg-info px-3 py-2 text-sm leading-snug text-info-ink">
     Salvările și anunțurile ascunse rămân în acest browser. Nu se sincronizează între dispozitive și se pot pierde dacă ștergi datele browserului. Poți salva cel mult 4 căutări, 10 angajatori și 20 de anunțuri. Exportă anunțurile și notițele ca CSV (în Liste) ca să le păstrezi.
   </p>
+
+  <?php /* ALERT-BUILDER-V3: a reader with no saved search and no followed employer gets a clear way to the builder (the script
+     shows the box and hides the plain link). A reader with some keeps the plain link. Without script: the plain link. */ ?>
+  <div data-ab-cta hidden class="mt-4 max-w-2xl border border-gov bg-surface px-4 py-3">
+    <p class="text-base font-semibold text-ink"><a href="/alerte/nou/" class="text-gov underline">Construiește o căutare și primește anunțurile noi</a></p>
+    <p class="mt-1 text-sm text-ink-muted">Alegi filtrele, vezi istoricul căutării, apoi o urmărești: pe email, în calendar sau cu RSS.</p>
+  </div>
+  <p data-ab-plain class="mt-3 text-sm"><a href="/alerte/nou/" class="text-gov underline">Construiește o căutare</a></p>
 
   <nav aria-label="Vedere" class="mt-5 flex flex-wrap gap-1 border-b border-line text-sm">
     <a data-view-tab="flux" href="/salvate/" class="<?= $tab ?>"<?= $view === 'flux' ? ' aria-current="page"' : '' ?>>Flux</a>
@@ -95,7 +103,7 @@ require __DIR__ . '/../inc/header.php';
       <h2 id="alerts-block-title" class="font-display text-base font-semibold italic text-ink">Alerte pe email</h2>
       <p class="mt-1 text-sm text-ink-muted">Primești pe email posturile noi dintr-o căutare salvată sau de la un angajator urmărit, o dată la 3 zile.</p>
       <a href="/alerte/" class="inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline">Gestionează alertele</a>
-      <a href="/alerte/nou/" class="ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline" data-ab-link>Construiește o alertă</a>
+      <a href="/alerte/nou/" class="ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-gov underline underline-offset-2 hover:no-underline" data-ab-link>Construiește o căutare</a>
     </section>
 
     <?php /* UX-15: the „Căutări salvate” section. static/searches.js fills it from `posturi.searches.v1`. */ ?>
@@ -249,4 +257,20 @@ require __DIR__ . '/../inc/header.php';
   </li>
 </template>
 <script src="/static/flux.js?v=<?= @filemtime(__DIR__ . '/../static/flux.js') ?: '1' ?>" defer></script>
+<script>
+// ALERT-BUILDER-V3: the box shows when the reader has no saved search and no followed employer.
+document.addEventListener('DOMContentLoaded', function () {
+  function sync() {
+    var n = 0;
+    try { n += window.PosturiSearches.list().length; } catch (e) { n += 1; }      // a store that cannot be read: keep the plain link
+    try { n += window.PosturiEmployers.list().length; } catch (e) { n += 1; }
+    var none = n === 0;
+    document.querySelector('[data-ab-cta]').hidden = !none;
+    document.querySelector('[data-ab-plain]').hidden = none;
+  }
+  document.addEventListener('posturi:searches-changed', sync);
+  document.addEventListener('posturi:employers-changed', sync);
+  sync();
+});
+</script>
 <?php require __DIR__ . '/../inc/footer.php'; ?>

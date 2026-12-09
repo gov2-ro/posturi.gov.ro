@@ -152,34 +152,9 @@ test('limit of 4: the 5th save is refused with #pref-notice and nothing is writt
   await expect(page.locator('[data-search-msg]')).toHaveText('');
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
   expect(Object.keys((await stored(page)).searches)).toHaveLength(4);
-  await expect(page.locator('[data-saved-count]')).toHaveText('(4)');
 });
 
-test('navbar count is saved jobs + saved searches, across save, delete and tabs', async ({ page, context }) => {
-  await page.goto(TWO);
-  await expect(page.locator('[data-saved-count]')).toHaveText('(0)');
-  await toggle(page).click();
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
-  await page.locator('[data-pref="save"]').first().click();
-  await expect(page.locator('[data-saved-count]')).toHaveText('(2)');
-
-  // Another tab: a delete there updates this one through the storage event.
-  const other = await context.newPage();
-  other.on('pageerror', (e) => pageErrors.get(page).push(e.message));
-  await other.goto('/salvate/?vedere=liste');
-  await expect(other.locator('[data-saved-count]')).toHaveText('(2)');
-  await other.locator('[data-search-delete]').first().click();
-  await expect(other.locator('[data-saved-count]')).toHaveText('(1)');
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
-  await other.close();
-});
-
-test('navbar count: a corrupt searches store counts only the saved jobs, never NaN', async ({ page }) => {
-  await seedRaw(page, '{"version":1,"searches":[');
-  await page.goto('/posturi/');
-  await page.locator('[data-pref="save"]').first().click();
-  await expect(page.locator('[data-saved-count]')).toHaveText('(1)');
-});
+// The masthead count is the new postings since the last visit of the Flux tab (ALERT-BUILDER-V3): see follow.spec.js.
 
 // 2026-11-16 (ADR 0004): bare `/` is the landing page. The UX-15 redirect to the default
 // saved search is gone, and so is its notice. home.spec.js checks the landing page itself.
@@ -211,7 +186,6 @@ test('/salvate/ Căutări salvate section: list, rename, open, delete, clear all
   await page.goto('/salvate/?vedere=liste');
   await expect(page.locator('[data-count="searches"]')).toHaveText('(3)');
   await expect(page.locator('[data-view-tab="searches"]')).toHaveCount(0);
-  await expect(page.locator('[data-saved-count]')).toHaveText('(3)');
   const rows = page.locator('[data-searches-list] > li');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0).locator('[data-f="link"]')).toHaveText('Cluj · Ilfov');   // newest first

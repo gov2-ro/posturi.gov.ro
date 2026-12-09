@@ -15,10 +15,18 @@ require_once __DIR__ . '/v5.php';
 
 /** First month of the history. The months before it are not continuous in the data. */
 const AB_HISTORY_FROM = '2026-05';
+/**
+ * The first month whose postings are all collected: the collection did not run every day before it, so the counts of the
+ * earlier months are lower than the real ones. The same value as `API_STATS_COMPLETE_SINCE` in inc/api.php (main); this branch
+ * does not have it. Opus makes the API use this one constant at the merge.
+ */
+const HISTORY_COMPLETE_SINCE = '2026-09';
 /** Below this many postings in the whole history, the page says "rar" and draws no chart. */
 const AB_RARE_BELOW = 10;
 /** A salary median rests on this many figures or more; below it the page says so. */
 const AB_SALARY_MIN_FIGURES = 5;
+/** The most rows of the lists "Active acum" and "Anunțuri închise" (ALERT-BUILDER-UI). */
+const AB_ROWS = 30;
 
 /**
  * The upper end of the pay figure that SALARY_EXPR gives the lower end of, from the same source: the range of
@@ -112,6 +120,14 @@ function ab_groups(): array {
     ];
 }
 
+/**
+ * The exclusions (`family_not`, `isced_not`, ...): no control in the form, but an example of the landing page can use
+ * them, so the builder keeps them (a hidden input and a chip) and the search is exactly the search of the example.
+ */
+function ab_extra_params(): array {
+    return array_keys(array_filter(AB_LEFT_OUT, fn($why) => $why === 'exclusion'));
+}
+
 /** The parameters of the builder, in form order. */
 function ab_params(): array {
     return array_column(ab_groups(), 'param');
@@ -180,7 +196,7 @@ function ab_pick_values(array $g, int $limit = 600): array {
  */
 function ab_filters(array $valid): array {
     $keep = [];
-    foreach (ab_params() as $p) {
+    foreach (array_merge(ab_params(), ab_extra_params()) as $p) {
         if (isset($valid[$p])) $keep[$p] = $valid[$p];
     }
     if (isset($valid['skill_mode'])) $keep['skill_mode'] = $valid['skill_mode'];
@@ -199,8 +215,13 @@ function ab_months(string $today): array {
     return $out;
 }
 
-/** The postings that match the filters today, on the live database (the same count as the list). */
-function ab_active_count(array $params): int {
+/**
+ * The FROM/WHERE parts of the active postings that match the filters, on the live database: the same
+ * rule as the list (build_filters() under the default status, the text search through the FTS table).
+ *
+ * @return array{join:string, where:string, binds:list<mixed>}
+ */
+function ab_active_parts(array $params): array {
     $f = build_filters($params);
     $w = $f['where'];
     $b = $f['binds'];
@@ -210,9 +231,113 @@ function ab_active_count(array $params): int {
         $w[] = 'job_postings_fts MATCH ?';
         $b[] = $m;
     }
-    $st = db()->prepare('SELECT COUNT(*) FROM job_postings j ' . $join . ($w ? ' WHERE ' . implode(' AND ', $w) : ''));
-    $st->execute($b);
+    return ['join' => $join, 'where' => $w ? ' WHERE ' . implode(' AND ', $w) : '', 'binds' => $b];
+}
+
+/** The postings that match the filters today, on the live database (the same count as the list). */
+function ab_active_count(array $params): int {
+    $a = ab_active_parts($params);
+    $st = db()->prepare('SELECT COUNT(*) FROM job_postings j ' . $a['join'] . $a['where']);
+    $st->execute($a['binds']);
     return (int)$st->fetchColumn();
+}
+
+/** The newest active postings that match the filters, at most AB_ROWS (rows of job_postings). */
+function ab_active_rows(array $params): array {
+    $a = ab_active_parts($params);
+    $st = db()->prepare('SELECT j.* FROM job_postings j ' . $a['join'] . $a['where'] . ' ORDER BY j.published_at DESC, j.id DESC LIMIT ' . AB_ROWS);
+    $st->execute($a['binds']);
+    return $st->fetchAll();
+}
+
+/**
+ * The past postings that match the filters: the closed ones of the history file, newest first, at most
+ * AB_ROWS, from AB_HISTORY_FROM. The text search `q` does not apply (the history has no FTS). Each row has `href`
+ * (our page when the live database holds the id in job_postings or archived_postings, else the source URL
+ * on posturi.gov.ro) and `ours`. A row that the live database holds as open is dropped: it is in "Active acum".
+ *
+ * @return array{available:bool, rows:list<array<string,mixed>>, total:int}
+ */
+function ab_past(array $params): array {
+    $none = ['available' => false, 'rows' => [], 'total' => 0];
+    $h = history_db();
+    if (!$h) return $none;
+    $p = array_diff_key($params, array_flip(['q', 'page', 'sort', 'title', 'status']));
+    $p['status'] = 'all';
+    try {
+        $f = build_filters($p);
+        $w = $f['where'];
+        $w[] = 'j.published_at >= ?';
+        $w[] = 'j.application_status NOT IN (' . OPEN_STATUS_SQL . ')';
+        $binds = array_merge($f['binds'], [AB_HISTORY_FROM . '-01']);
+        $st = $h->prepare('SELECT COUNT(*) FROM job_postings j WHERE ' . implode(' AND ', $w));
+        $st->execute($binds);
+        $total = (int)$st->fetchColumn();
+        $st = $h->prepare('SELECT j.* FROM job_postings j WHERE ' . implode(' AND ', $w) . ' ORDER BY j.published_at DESC, j.id DESC LIMIT ' . AB_ROWS);
+        $st->execute($binds);
+        $rows = $st->fetchAll();
+    } catch (Throwable $e) {
+        return $none;
+    }
+    // One query on the live database for the 30 ids: the page of the posting, and whether it is open there.
+    $ids = array_map(fn($r) => (int)$r['id'], $rows);
+    $live = [];
+    $archived = [];
+    if ($ids) {
+        try {
+            $in = implode(',', $ids);
+            foreach (db()->query("SELECT id, application_status AS s FROM job_postings WHERE id IN ($in)") as $r) $live[(int)$r['id']] = (string)$r['s'];
+            foreach (db()->query("SELECT id FROM archived_postings WHERE id IN ($in)") as $r) $archived[(int)$r['id']] = true;
+        } catch (Throwable $e) {
+            // A live database without archived_postings: the source link.
+        }
+    }
+    $out = [];
+    foreach ($rows as $r) {
+        $id = (int)$r['id'];
+        if (isset($live[$id]) && in_array($live[$id], ['confirmed_open', 'unconfirmed', 'unknown'], true)) continue;
+        $ours = isset($live[$id]) || isset($archived[$id]);
+        $r['ours'] = $ours;
+        $r['href'] = $ours ? job_url($r) : (string)($r['url'] ?? '');
+        $out[] = $r;
+    }
+    return ['available' => true, 'rows' => $out, 'total' => $total];
+}
+
+/**
+ * home_combos(), kept in a file in the temp directory for as long as the database file does not change. The list
+ * runs about ten count queries (0.2 s on the full export), and the builder asks for it on every change of a filter.
+ * The key is the path, the size and the time of the database; a new export gives a new file. A missing or unwritable
+ * temp directory only costs the queries.
+ */
+function ab_combos(): array {
+    static $mem = null;
+    if ($mem !== null) return $mem;
+    $db = getenv('POSTURI_DB') ?: __DIR__ . '/../posturi.sqlite';
+    $file = sys_get_temp_dir() . '/posturi-combos-' . md5($db . '|' . (string)@filemtime($db) . '|' . (string)@filesize($db)) . '.json';
+    $j = is_file($file) ? json_decode((string)@file_get_contents($file), true) : null;
+    if (!is_array($j)) {
+        $j = home_combos();
+        $tmp = $file . '.' . getmypid();
+        if (@file_put_contents($tmp, json_encode($j, JSON_UNESCAPED_UNICODE)) !== false) @rename($tmp, $file);
+    }
+    return $mem = $j;
+}
+
+/**
+ * The examples: the ready-made searches of the landing page (home_combos(): the same list, params and keys), as links to
+ * the builder. `current` is true when $key is the search key of the example. `n` is the count that the home page shows.
+ *
+ * @return list<array{title:string,params:array,n:int,key:string,href:string,current:bool}>
+ */
+function ab_examples(string $key): array {
+    $out = [];
+    foreach (ab_combos() as $c) {
+        $k = search_key($c['params']);
+        $out[] = ['title' => (string)$c['title'], 'params' => $c['params'], 'n' => (int)$c['n'], 'key' => $k,
+                  'href' => '/alerte/nou/?' . $k, 'current' => $key !== '' && $k === $key];
+    }
+    return $out;
 }
 
 /**
@@ -280,4 +405,155 @@ function ab_history(array $params, string $today): array {
 function ab_month_label(string $ym): string {
     static $names = ['', 'ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
     return $names[(int)substr($ym, 5, 2)] . ' ' . substr($ym, 0, 4);
+}
+
+/**
+ * The note about the months before HISTORY_COMPLETE_SINCE, or null when every month of $months is complete. The month names
+ * come from the data and the constant, not from a fixed text.
+ *
+ * @param list<array<string,mixed>> $months the months of ab_history()
+ */
+function ab_incomplete_note(array $months): ?string {
+    $bad = array_values(array_filter(array_column($months, 'month'), fn($m) => $m < HISTORY_COMPLETE_SINCE));
+    if (!$bad) return null;
+    [$first, $last] = [ab_month_label($bad[0]), ab_month_label($bad[count($bad) - 1])];
+    if (count($bad) === 1) return "Luna $first este incompletă: colectarea nu rula zilnic atunci, deci numărul anunțurilor este mai mic decât în realitate. Datele sunt complete din " . ab_month_label(HISTORY_COMPLETE_SINCE) . '.';
+    if (substr($first, -4) === substr($last, -4)) $first = substr($first, 0, -5);   // "mai–august 2026"
+    return "Lunile {$first}–{$last} sunt incomplete: colectarea nu rula zilnic atunci, deci numărul anunțurilor este mai mic decât în realitate. Datele sunt complete din " . ab_month_label(HISTORY_COMPLETE_SINCE) . '.';
+}
+
+/** Short month names of the x axis of the charts. */
+const AB_MONTH_SHORT = ['', 'ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** The top of a count axis: 1, 2 or 5 times a power of ten, at least 4 (the middle gridline is then a whole number). */
+function ab_nice_max(int $v): int {
+    if ($v <= 4) return 4;
+    $e = 10 ** (int)floor(log10($v));
+    $f = $v / $e;
+    return (int)(($f <= 1 ? 1 : ($f <= 2 ? 2 : ($f <= 5 ? 5 : 10))) * $e);
+}
+
+/**
+ * The geometry of the two charts of the history (ALERT-BUILDER-V3), in one 380 x 150 box each, on the same month axis.
+ * No absolute minimum or maximum: the ranges reach 4.5 times the starting pay, so the extremes are outliers.
+ * Chart "n": the postings of each month (a line from 0). Chart "pay": the median net pay, the starting and the maximum
+ * median, with a band between; a month with no figure is a gap. The current month is partial: a hollow point and a
+ * dashed last segment.
+ *
+ * @param list<array<string,mixed>> $months rows of ab_history()['months']
+ */
+function ab_charts(array $months): array {
+    [$w, $h, $x0, $x1, $top, $bot] = [380, 150, 38, 304, 14, 112];
+    $m = count($months);
+    $x = static fn(int $i): float => round($m > 1 ? $x0 + $i * ($x1 - $x0) / ($m - 1) : ($x0 + $x1) / 2, 2);
+    $xs = [];
+    foreach ($months as $i => $mo) $xs[] = ['x' => $x($i), 'label' => AB_MONTH_SHORT[(int)substr($mo['month'], 5, 2)], 'partial' => (bool)$mo['partial']];
+    $fmt = static fn(int $v): string => number_format($v, 0, ',', '.');
+    $label = static fn(array $mo): string => ab_month_label($mo['month']) . ($mo['partial'] ? ' (în curs)' : '');
+
+    // ---- the count ----
+    $top_n = ab_nice_max(max(array_column($months, 'n')));
+    $yn = static fn(float $v): float => round($top + (1 - $v / $top_n) * ($bot - $top), 2);
+    $np = [];
+    foreach ($months as $i => $mo) {
+        $np[] = ['x' => $x($i), 'y' => $yn($mo['n']), 'partial' => $mo['partial'],
+                 'title' => $label($mo) . ': ' . ($mo['n'] === 1 ? '1 anunț' : $fmt($mo['n']) . ' anunțuri')];
+    }
+    $n = ['ticks' => array_map(fn($v) => ['y' => $yn($v), 'label' => $fmt((int)$v)], [0, $top_n / 2, $top_n]), 'points' => $np];
+
+    // ---- the pay ----
+    $vals = [];
+    foreach ($months as $mo) {
+        if ($mo['net'] === null) continue;
+        $vals[] = $mo['net'];
+        $vals[] = max($mo['net'], (int)$mo['net_hi']);
+    }
+    $pay = ['ticks' => [], 'points' => [], 'has' => (bool)$vals, 'labels' => []];
+    if ($vals) {
+        $lo = (int)(floor(min($vals) * 0.92 / 500) * 500);
+        $hi = (int)(ceil(max($vals) * 1.06 / 500) * 500);
+        if ($hi - $lo < 1000) $hi = $lo + 1000;
+        $yp = static fn(float $v): float => round($top + ($hi - $v) / ($hi - $lo) * ($bot - $top), 2);
+        $pay['ticks'] = array_map(fn($v) => ['y' => $yp($v), 'label' => $fmt((int)round($v))], [$lo, ($lo + $hi) / 2, $hi]);
+        $last = null;
+        foreach ($months as $i => $mo) {
+            if ($mo['net'] === null) { $pay['points'][] = null; continue; }
+            $hi_v = max($mo['net'], (int)$mo['net_hi']);
+            $pay['points'][] = ['x' => $x($i), 'y' => $yp($mo['net']), 'y_hi' => $yp($hi_v), 'partial' => $mo['partial'],
+                'title_lo' => $label($mo) . ': salariu net de început ' . $fmt($mo['net']) . ' lei',
+                'title_hi' => $label($mo) . ': salariu net maxim ' . $fmt($hi_v) . ' lei'];
+            $last = $i;
+        }
+        // The direct labels, at the right end of the last month that has a figure; 12 units apart at least.
+        if ($last !== null) {
+            $p = $pay['points'][$last];
+            $ly_hi = $p['y_hi'];
+            $ly_lo = $p['y'];
+            if ($ly_lo - $ly_hi < 12) {
+                $mid = ($ly_lo + $ly_hi) / 2;
+                $ly_hi = $mid - 6;
+                $ly_lo = $mid + 6;
+            }
+            $pay['labels'] = [['x' => $p['x'] + 7, 'y' => round($ly_hi + 4, 2), 'text' => 'maxim'],
+                              ['x' => $p['x'] + 7, 'y' => round($ly_lo + 4, 2), 'text' => 'de început']];
+        }
+    }
+    // The band of the incomplete months: from the left of the first month to the middle between the last incomplete month and
+    // the first complete one (the right edge of the chart when every month is incomplete). Null when every month is complete.
+    $band = null;
+    $k = 0;
+    while ($k < $m && $months[$k]['month'] < HISTORY_COMPLETE_SINCE) $k++;
+    if ($k > 0) {
+        $right = $k < $m ? round(($x($k - 1) + $x($k)) / 2, 2) : $x1 + 4;
+        $band = ['x' => $x0 - 4, 'w' => round($right - ($x0 - 4), 2), 'y' => $top - 6, 'h' => $bot - $top + 6];
+    }
+    return ['w' => $w, 'h' => $h, 'x0' => $x0, 'x1' => $x1, 'bot' => $bot, 'xs' => $xs, 'n' => $n, 'pay' => $pay, 'band' => $band];
+}
+
+/**
+ * Path data of a line through points, in runs: a `null` point ends a run (a gap). The last segment of a run that ends in a
+ * partial month is returned apart, to be dashed. `$key` is the field that holds the y value.
+ *
+ * @param list<array<string,mixed>|null> $pts
+ * @return array{0:string,1:string} [solid path, dashed path]
+ */
+function ab_line_paths(array $pts, string $key = 'y'): array {
+    $solid = '';
+    $dash = '';
+    $run = [];
+    $flush = function () use (&$run, &$solid, &$dash, $key): void {
+        $c = count($run);
+        if ($c >= 2) {
+            $cut = !empty($run[$c - 1]['partial']) ? $c - 1 : $c;
+            if ($cut >= 2) $solid .= 'M' . implode(' L', array_map(fn($p) => $p['x'] . ',' . $p[$key], array_slice($run, 0, $cut))) . ' ';
+            if ($cut < $c) $dash .= 'M' . $run[$c - 2]['x'] . ',' . $run[$c - 2][$key] . ' L' . $run[$c - 1]['x'] . ',' . $run[$c - 1][$key] . ' ';
+        }
+        $run = [];
+    };
+    foreach ($pts as $p) {
+        if ($p === null) { $flush(); continue; }
+        $run[] = $p;
+    }
+    $flush();
+    return [trim($solid), trim($dash)];
+}
+
+/** Path data of the band between the starting and the maximum median, one closed shape for each run of months with a figure. */
+function ab_band_path(array $pts): string {
+    $out = '';
+    $run = [];
+    $flush = function () use (&$run, &$out): void {
+        if (count($run) >= 2) {
+            $up = array_map(fn($p) => $p['x'] . ',' . $p['y_hi'], $run);
+            $down = array_map(fn($p) => $p['x'] . ',' . $p['y'], array_reverse($run));
+            $out .= 'M' . implode(' L', $up) . ' L' . implode(' L', $down) . ' Z ';
+        }
+        $run = [];
+    };
+    foreach ($pts as $p) {
+        if ($p === null) { $flush(); continue; }
+        $run[] = $p;
+    }
+    $flush();
+    return trim($out);
 }

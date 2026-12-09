@@ -213,6 +213,8 @@ if ($is_root && !$hx_fragment && !$_GET) {
         header('HX-Push-Url: /posturi/');
     }
     require __DIR__ . '/pages/list.php';
+} elseif ($uri === '/istoric' || $uri === '/istoric/') {
+    require __DIR__ . '/pages/history_fragment.php';   // LIST-HISTORY: the panel of the list loads it
 } elseif ($uri === '/posturi') {
     if ($_GET) {
         // Each filtered list has one URL: /?… (the query string is kept as sent).

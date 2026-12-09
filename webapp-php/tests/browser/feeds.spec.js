@@ -253,6 +253,7 @@ test.describe('without JavaScript', () => {
       expect(p.has('page') || p.has('sort'), f).toBe(false);
     }
     await expect(page.locator('[data-copy="posturi.rss"]')).toBeHidden();
+    await page.locator('details[data-follow-calendar] > summary').click();   // V4: a small menu (works without JavaScript)
     await expect(page.locator('#gcal-link')).toBeVisible();
     await noOverflow(page, 'no-JS open');
   });

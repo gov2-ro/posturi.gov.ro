@@ -284,7 +284,9 @@
       if (!usable) return;
       var saved = !!st.recs[key];
       btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
-      qs('[data-search-toggle-label]', btn).textContent = saved ? 'Căutare salvată' : 'Salvează căutarea';
+      // data-short: the compact follow block of the builder (ALERT-BUILDER-V4) has room for one word.
+      var short = btn.hasAttribute('data-short');
+      qs('[data-search-toggle-label]', btn).textContent = saved ? (short ? 'Salvată' : 'Căutare salvată') : (short ? 'Salvează' : 'Salvează căutarea');
     });
   }
 

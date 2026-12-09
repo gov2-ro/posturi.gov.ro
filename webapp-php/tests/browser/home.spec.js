@@ -68,7 +68,7 @@ test('the seven sections are present in order; no horizontal overflow', async ({
   expect(small, 'targets under 44 px').toEqual([]);
 });
 
-test('the four navigation links: in a row from sm, behind the menu button below sm; "Salvate" has a bell and the saved count', async ({ page, viewport }) => {
+test('the four navigation links: in a row from sm, behind the menu button below sm; "Urmărește" has a bell and the count of new postings', async ({ page, viewport }) => {
   for (const url of ['/', '/posturi/']) {
     await page.goto(url);
     const links = page.locator('nav[aria-label="Navigare principală"] a');
@@ -93,7 +93,7 @@ test('the four navigation links: in a row from sm, behind the menu button below 
       await expect(toggle).toBeHidden();
     }
     // No "Alerte" item in the masthead: /salvate/ carries the way to the alerts.
-    await expect(links).toHaveText(['Posturi', /^Salvate/, 'Statistici', 'Despre']);
+    await expect(links).toHaveText(['Posturi', /^Urmărește/, 'Statistici', 'Despre']);
     await expect(links).toHaveCount(4);
     expect(await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')))).toEqual(['/posturi/', '/salvate/', '/statistici/', '/despre/']);
     for (let i = 0; i < 4; i++) {
@@ -103,7 +103,7 @@ test('the four navigation links: in a row from sm, behind the menu button below 
       expect(b.x + b.width, `link ${i} inside the viewport`).toBeLessThanOrEqual(viewport.width + 1);
       expect(b.x).toBeGreaterThanOrEqual(0);
     }
-    // The bell is decoration, before the text of "Salvate"; none of the other items has an icon.
+    // The bell is decoration, before the text of "Urmărește"; none of the other items has an icon.
     const bell = links.nth(1).locator('svg');
     await expect(bell).toHaveCount(1);
     await expect(bell).toHaveAttribute('aria-hidden', 'true');
@@ -113,12 +113,7 @@ test('the four navigation links: in a row from sm, behind the menu button below 
     await expect(page.locator('header a[href="/"]')).toContainText('posturi');
     await noOverflow(page, url + ' header');
   }
-  // The saved count still updates in the item (saved.js).
-  await page.goto('/posturi/');
-  const count = page.locator('nav[aria-label="Navigare principală"] [data-saved-count]');
-  await expect(count).toHaveText('(0)');
-  await page.locator('[data-pref="save"]').first().click();
-  await expect(count).toHaveText('(1)');
+  // The count in the item is the new postings since the last visit of the Flux tab: follow.spec.js.
 });
 
 test('footer: four groups of links, then the disclaimer; no skin picker', async ({ page }) => {

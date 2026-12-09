@@ -59,6 +59,6 @@ require __DIR__ . '/../inc/header.php';
   </form>
 <?php endif; ?>
   <?php /* ALERT-BUILDER: the way to a new alert, in every state of the page. */ ?>
-  <p class="mt-6 max-w-2xl text-sm text-ink-muted">Vrei o alertă nouă? <a href="/alerte/nou/" class="text-gov underline" data-ab-link>Construiește o alertă</a> și vezi istoricul ei.</p>
+  <p class="mt-6 max-w-2xl text-sm text-ink-muted">Vrei o alertă nouă? <a href="/alerte/nou/" class="text-gov underline" data-ab-link>Construiește o căutare</a> și vezi istoricul ei.</p>
 </div>
 <?php require __DIR__ . '/../inc/footer.php'; ?>

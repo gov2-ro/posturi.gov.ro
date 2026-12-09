@@ -52,6 +52,9 @@
                 $dead = $dead && !$neg;
                 // ALERT-BUILDER: a row with no posting is hidden, unless it is switched on or excluded (it must stay removable).
                 $empty = !empty($item['empty']) && !$on && !$neg;
+                // A padded row is shown only when the reader asks for it ("Arată și opțiunile fără anunțuri"),
+                // to subscribe to a filter that is empty today. So it stays selectable, only muted.
+                if (!empty($item['empty'])) $dead = false;
                 $kids = $item['children'] ?? [];
                 $kids_on = $kids && facet_tree_has($kids, array_merge($active, $not));
                 $tree_key = $name . ':' . $val; ?>
@@ -62,7 +65,7 @@
                 <?php elseif ($depth || !empty($item['tree'])): ?>
                 <span class="facet-twisty-pad" aria-hidden="true"></span>
                 <?php endif; ?>
-                <label class="group flex min-w-0 flex-1 items-center gap-2 py-1 <?= $dead ? 'cursor-not-allowed opacity-40' : 'cursor-pointer' ?>"<?= !empty($item['title']) ? ' title="' . e($item['title']) . '"' : '' ?>>
+                <label class="group flex min-w-0 flex-1 items-center gap-2 py-1 <?= $dead ? 'cursor-not-allowed opacity-40' : ('cursor-pointer' . ($empty ? ' opacity-60' : '')) ?>"<?= !empty($item['title']) ? ' title="' . e($item['title']) . '"' : '' ?>>
                   <input type="checkbox" name="<?= e($field) ?>" value="<?= e($val) ?>"
                          class="facet-check accent-gov shrink-0"<?= checked_if($on) ?><?= $dead ? ' disabled' : '' ?>>
                   <span class="flex-1 truncate text-sm text-ink <?= $dead ? '' : 'transition-colors group-hover:text-gov' ?>"><?= e($lbl) ?></span>
@@ -88,7 +91,7 @@
 
         /**
          * ALERT-BUILDER (phase 3): the options of a fixed vocabulary that no posting matches now. They are
-         * rendered, disabled, with the class `facet-row-empty`, and a stylesheet rule hides them. A script
+         * rendered, selectable but muted, with the class `facet-row-empty`, and a stylesheet rule hides them. A script
          * shows them when the reader ticks "Arată și opțiunile fără anunțuri". The choice lives in the browser
          * only (localStorage): it adds no URL parameter, so the search key and the page cache do not change.
          *

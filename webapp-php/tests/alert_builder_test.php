@@ -229,8 +229,8 @@ run_suite('the filter list renders the options without postings, hidden, and one
     assert_true($x->query('//*[contains(@class,"facet-row-empty")]')->length > 10, 'hidden zero-count rows');
     // The schedule group has live options; the empty group "Tip concurs" has none, so the whole group is hidden by a class.
     assert_true($x->query('//details[contains(@class,"facet-group-empty")]')->length >= 1, 'a group with no live option is hidden by a class');
-    foreach ($x->query('//*[contains(@class,"facet-row-empty")]//input[@type="checkbox" and not(@disabled)]') as $in) {
-        assert_true(false, 'an empty row must be disabled: ' . $in->getAttribute('value'));
+    foreach ($x->query('//*[contains(@class,"facet-row-empty")]//input[@type="checkbox" and @disabled]') as $in) {
+        assert_true(false, 'an empty row must stay selectable (to subscribe to it): ' . $in->getAttribute('value'));
     }
     assert_true($x->query('//*[contains(@class,"facet-row-empty")]//input[@name="regime[]" and @value="militara"]')->length === 1, 'militara is in the list, hidden');
     // The URL, the key and the page cache do not change: the same request has the same facets whatever the browser chose.

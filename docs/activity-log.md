@@ -22,6 +22,7 @@
 - The history ignores `q` (no FTS) and says so. Cost of the alternative: an FTS index in a 50 MB file.
 - The builder leaves out `loc`, the exclusions (`*_not`), `eqf`, `stage`, `anomaly`, `schema`, `seniority`, `work_type`, `type`, `categorie`, `employer`, `employer_id`, `published`, `status`, `expires_*`, `page`, `sort`, `title` (reasons in `AB_LEFT_OUT`).
 - The 3x export limit is dropped (Opus, after phase 0): the daily history build costs about 110 s.
+- **Opus review (2026-12-09).** The build matches the brief and its addendum; the deviations are accepted (`interes` phase B left out, the parameters in `AB_LEFT_OUT`). One defect fixed: `facet_pad()` rows were rendered disabled, so the toggle showed "Normă parțială (0)" and the reader still could not tick it, which defeats the toggle. A padded row is now selectable and muted (`opacity-60`); a zero-count option that the data holds stays disabled, as before. Tests flipped to match (`alert_builder_test.php` 119 pass; `alert_builder.spec.js` + `compact.spec.js` 37 passed, 14 skipped). Checked by hand on the 2026-11-23 full export: `/alerte/nou/` answers in about 0.16 s and is about 160 KB of HTML (the three datalists of up to 600 values); `judet=cluj&regime=contractuala` gives 56 active and 34–120 a month. Not measured: the page time on the shared host. VPS free disk on 2026-12-09: 5.9 GB, enough for the temporary full export (about 0.4 GB).
 
 ### 2026-12-09 — ALERT-BUILDER phase 0: a stop limit failed (Sonnet, from the Opus brief)
 

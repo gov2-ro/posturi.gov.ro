@@ -88,7 +88,7 @@ test('the toggle shows and hides the options with no posting, and remembers the 
   await expect(row).toBeHidden();
   await toggle.check();
   await expect(row).toBeVisible();
-  await expect(row.locator('input[name="regime[]"]')).toBeDisabled();  // a click on it could only empty the list
+  await expect(row.locator('input[name="regime[]"]')).toBeEnabled();   // selectable: the reader may want an alert for it
   expect(await page.evaluate(() => localStorage.getItem('posturi.facets.empty'))).toBe('1');
   // No request, no URL parameter: the form did not see the change.
   await page.waitForTimeout(800);

@@ -44,6 +44,8 @@ if ($uri === '/alerte' || str_starts_with($uri, '/alerte/')) {
         require __DIR__ . '/pages/alerts_home.php';
     } elseif ($uri === '/alerte/abonare') {
         require __DIR__ . '/pages/alerts_subscribe.php';
+    } elseif ($uri === '/alerte/nou') {
+        require __DIR__ . '/pages/alerts_builder.php';   // ALERT-BUILDER: public, no token in the URL
     } elseif (preg_match('#^/alerte/confirma/(\d{1,12})/' . $tok . '$#', $uri, $m)) {
         [$al_id, $al_token] = [$m[1], $m[2]];
         require __DIR__ . '/pages/alerts_confirm.php';

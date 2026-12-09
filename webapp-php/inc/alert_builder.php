@@ -1,0 +1,263 @@
+<?php
+/**
+ * ALERT-BUILDER — /alerte/nou/: build an alert for any filter, see its history, then subscribe.
+ *
+ * Brief: docs/briefs/2026-12-09-alert-builder-history.md. The list hides an option that no active
+ * posting matches. A reader cannot subscribe to a filter that they cannot see. The builder shows
+ * every option: the fixed vocabularies of the code, plus the values that history.sqlite holds.
+ *
+ * The history is history.sqlite (export-to-sqlite.py --history): every posting, the job_postings
+ * schema of posturi.sqlite, no long texts, no FTS. build_filters() runs on it unchanged.
+ */
+declare(strict_types=1);
+
+require_once __DIR__ . '/v5.php';
+
+/** First month of the history. The months before it are not continuous in the data. */
+const AB_HISTORY_FROM = '2026-05';
+/** Below this many postings in the whole history, the page says "rar" and draws no chart. */
+const AB_RARE_BELOW = 10;
+/** A salary median rests on this many figures or more; below it the page says so. */
+const AB_SALARY_MIN_FIGURES = 5;
+
+/**
+ * Parameters of the list that the builder does not offer, with the reason. A test checks that every
+ * parameter of QUERY_SCALARS, MULTI_PARAMS and QUERY_FACETS is in the builder or here.
+ */
+const AB_LEFT_OUT = [
+    'page' => 'view', 'sort' => 'view', 'title' => 'view',
+    'status' => 'the alert is for the open postings; the history counts all of them',
+    'expires_after' => 'a date of today', 'expires_before' => 'a date of today',
+    'published' => 'one day', 'employer' => 'scope of an employer page', 'employer_id' => 'scope of an employer page',
+    'schema' => 'pipeline diagnostic', 'anomaly' => 'pipeline diagnostic', 'stage' => 'dropped from the list',
+    'eqf' => 'the study level says it', 'seniority' => 'dropped from the list', 'work_type' => 'dropped from the list',
+    'type' => 'dropped from the list', 'categorie' => 'dropped from the list',
+    'loc' => 'needs a county first', 'skill_mode' => 'sent with the skills',
+    'family_not' => 'exclusion', 'occupation_not' => 'exclusion', 'inst_not' => 'exclusion', 'sector_not' => 'exclusion',
+    'regime_not' => 'exclusion', 'funding_not' => 'exclusion', 'duration_not' => 'exclusion', 'isced_not' => 'exclusion',
+    'skill_not' => 'exclusion', 'lang_not' => 'exclusion', 'credential_not' => 'exclusion', 'domain_not' => 'exclusion',
+    'cor_not' => 'exclusion', 'studies_level_not' => 'exclusion', 'exp_level_not' => 'exclusion',
+];
+
+/**
+ * The groups of the form, in the order of the filter list. Keys:
+ *   param  the list parameter (the form field is param_field($param))
+ *   label  the Romanian name of the group
+ *   kind   check (checkboxes) | pick (text fields with a datalist, for a long list) | switch | text | computer
+ *   vocab  value => label of the fixed vocabulary (check) ; col: the column of job_postings that holds more values
+ *   json   a posting_roles / job_postings column with a JSON array of values (pick)
+ *
+ * @return list<array<string,mixed>>
+ */
+function ab_groups(): array {
+    $net = [];
+    foreach (SALARY_NET_BUCKETS as $b) $net[$b['key']] = $b['label'];
+    $net[SALARY_NONE] = SALARY_NONE_LABEL;
+    $exp = [];
+    foreach (EXP_BUCKETS as $b) $exp[$b['key']] = $b['label'];
+    $studies = [];
+    foreach (array_reverse(STUDIES_ORDER) as $k) $studies[$k] = STUDIES_LABELS[$k] ?? $k;
+    $funding = FUNDING_SOURCE_LABELS;
+    unset($funding['nespecificat']);
+    // The phase B values read the anomaly tables, which history.sqlite does not hold.
+    $interes = array_diff_key(INTERES_LABELS, array_flip(INTERES_PHASE_B));
+    $langs = [];
+    foreach (LANGUAGE_NAMES as $k => $v) if ($k !== 'de-at') $langs[$k] = $v;
+    return [
+        ['param' => 'q', 'label' => 'Cuvinte căutate', 'kind' => 'text',
+         'help' => 'Alerta caută cuvintele în titlu, angajator și text. Istoricul nu le folosește.'],
+        ['param' => 'judet', 'label' => 'Județ', 'kind' => 'check', 'vocab' => judet_names_sorted(), 'col' => 'judet_slug'],
+        ['param' => 'family', 'label' => 'Domeniu profesional', 'kind' => 'check', 'vocab' => [], 'col' => 'inf_profession_family', 'skip' => ['altele']],
+        ['param' => 'inst', 'label' => 'Instituție', 'kind' => 'check', 'vocab' => EMPLOYER_KIND_LABELS, 'col' => 'employer_kind'],
+        ['param' => 'sector', 'label' => 'Sector angajator', 'kind' => 'check', 'vocab' => EMPLOYER_SECTOR_LABELS, 'col' => 'v4_employer_sector'],
+        ['param' => 'employer_cat', 'label' => 'Nivel angajator', 'kind' => 'check', 'vocab' => [], 'col' => 'employer_category'],
+        ['param' => 'cor', 'label' => 'Grupă ocupațională', 'kind' => 'check', 'vocab' => ISCO_GROUP_LABELS],
+        ['param' => 'occupation', 'label' => 'Ocupație', 'kind' => 'pick', 'col' => 'occ_canonical',
+         'help' => 'Scrie începutul și alege din listă.'],
+        ['param' => 'salary_bucket', 'label' => 'Salariu net lunar', 'kind' => 'check', 'vocab' => $net],
+        ['param' => 'studies_level', 'label' => 'Nivel de studii', 'kind' => 'check', 'vocab' => $studies],
+        ['param' => 'isced', 'label' => 'Domeniu de studii', 'kind' => 'check', 'vocab' => ISCED_FIELD_LABELS],
+        ['param' => 'exp_level', 'label' => 'Experiență minimă', 'kind' => 'check', 'vocab' => $exp],
+        ['param' => 'interes', 'label' => 'Posturi interesante', 'kind' => 'check', 'vocab' => $interes],
+        ['param' => 'level', 'label' => 'Funcție', 'kind' => 'check', 'vocab' => JOB_LEVEL_LABELS, 'col' => 'job_level'],
+        ['param' => 'regime', 'label' => 'Tip funcție', 'kind' => 'check', 'vocab' => JOB_REGIME_LABELS, 'col' => 'job_regime'],
+        ['param' => 'duration', 'label' => 'Contract', 'kind' => 'check', 'vocab' => CONTRACT_DURATION_LABELS, 'col' => 'v3_contract_duration'],
+        ['param' => 'schedule', 'label' => 'Program de lucru', 'kind' => 'check', 'vocab' => SCHEDULE_LABELS, 'col' => 'v3_schedule'],
+        ['param' => 'remote', 'label' => 'Telemuncă sau hibrid', 'kind' => 'switch'],
+        ['param' => 'shift', 'label' => 'Ture, gărzi sau weekend', 'kind' => 'switch'],
+        ['param' => 'parttime', 'label' => 'Fracțiune de normă precizată', 'kind' => 'switch'],
+        ['param' => 'temp_vacant', 'label' => 'Post temporar vacant', 'kind' => 'switch'],
+        ['param' => 'remote_apply', 'label' => 'Depunere fără deplasare (e-mail, poștă, online)', 'kind' => 'switch'],
+        ['param' => 'has_salary', 'label' => 'Doar anunțuri cu salariu estimat', 'kind' => 'switch'],
+        ['param' => 'computer', 'label' => 'Calculator', 'kind' => 'computer'],
+        ['param' => 'recruitment', 'label' => 'Tip concurs', 'kind' => 'check', 'vocab' => RECRUITMENT_KIND_SHORT, 'col' => 'v5_recruitment_kind'],
+        ['param' => 'funding', 'label' => 'Finanțare', 'kind' => 'check', 'vocab' => $funding, 'col' => 'funding_kind', 'skip' => ['nespecificat']],
+        ['param' => 'domain', 'label' => 'Domeniu de activitate', 'kind' => 'check', 'vocab' => POLICY_DOMAIN_LABELS],
+        ['param' => 'lang', 'label' => 'Limbi străine', 'kind' => 'check', 'vocab' => $langs],
+        ['param' => 'skill', 'label' => 'Competențe', 'kind' => 'pick', 'json' => 'posting_roles.skills',
+         'help' => 'Scrie începutul și alege din listă. Poți alege până la trei.'],
+        ['param' => 'medspec', 'label' => 'Specialitate medicală', 'kind' => 'pick', 'json' => 'job_postings.med_specialty'],
+        ['param' => 'credential', 'label' => 'Documente necesare', 'kind' => 'check', 'vocab' => CREDENTIAL_KIND_LABELS],
+    ];
+}
+
+/** The parameters of the builder, in form order. */
+function ab_params(): array {
+    return array_column(ab_groups(), 'param');
+}
+
+/** The connection that reads the option values: the history file, else the live database. */
+function ab_values_db(): PDO {
+    return history_db() ?? db();
+}
+
+/**
+ * The options of a `check` group: the fixed vocabulary, then the values that the data holds and
+ * the vocabulary lacks (labelled by filter_value_label()). A value seen once is offered.
+ *
+ * @return list<array{val:string,label:string}>
+ */
+function ab_options(array $g): array {
+    $out = [];
+    foreach ((array)($g['vocab'] ?? []) as $v => $label) $out[(string)$v] = (string)$label;
+    $col = $g['col'] ?? null;
+    if ($col !== null) {
+        try {
+            $st = ab_values_db()->query("SELECT DISTINCT $col FROM job_postings WHERE $col IS NOT NULL AND $col != ''");
+            $found = [];
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $v) {
+                $v = (string)$v;
+                if (in_array($v, $g['skip'] ?? [], true) || isset($out[$v])) continue;
+                if ($g['param'] === 'employer_cat' && preg_match('/^Func/u', $v)) continue;   // as the list: the regime has its own group
+                $found[$v] = filter_value_label($g['param'], $v);
+            }
+            uasort($found, fn($a, $b) => strcmp(ro_sort_key($a), ro_sort_key($b)));
+            $out += $found;
+        } catch (Throwable $e) {
+            // An older file without the column: the vocabulary alone.
+        }
+    }
+    $list = [];
+    foreach ($out as $v => $label) $list[] = ['val' => (string)$v, 'label' => $label];
+    return $list;
+}
+
+/**
+ * The values of a `pick` group, for its datalist: the distinct values, most frequent first.
+ *
+ * @return list<string>
+ */
+function ab_pick_values(array $g, int $limit = 600): array {
+    try {
+        $db = ab_values_db();
+        if (isset($g['col'])) {
+            $st = $db->query("SELECT {$g['col']} AS v, COUNT(*) AS n FROM job_postings WHERE {$g['col']} != '' GROUP BY 1 ORDER BY n DESC LIMIT $limit");
+        } else {
+            [$table, $col] = explode('.', (string)$g['json']);
+            $st = $db->query("SELECT value AS v, COUNT(*) AS n FROM $table, json_each($table.$col)
+                              WHERE $table.$col IS NOT NULL AND $table.$col != '[]' AND value != '' GROUP BY 1 ORDER BY n DESC LIMIT $limit");
+        }
+        return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+/**
+ * The filters of a request, read from a query array that validated_query() has checked: only the
+ * parameters of the form, without empty values. `skill_mode` goes with the skills only.
+ */
+function ab_filters(array $valid): array {
+    $keep = [];
+    foreach (ab_params() as $p) {
+        if (isset($valid[$p])) $keep[$p] = $valid[$p];
+    }
+    if (isset($valid['skill_mode'])) $keep['skill_mode'] = $valid['skill_mode'];
+    $keep = clean_query($keep);
+    if (empty($keep['skill'])) unset($keep['skill_mode']);
+    if (isset($keep['skill_mode']) && $keep['skill_mode'] !== 'any') unset($keep['skill_mode']);   // 'all' is the default of the group
+    return $keep;
+}
+
+/** The months of the history, from AB_HISTORY_FROM to the month of $today (Y-m-d), oldest first. */
+function ab_months(string $today): array {
+    $out = [];
+    $d = new DateTimeImmutable(AB_HISTORY_FROM . '-01');
+    $end = new DateTimeImmutable(substr($today, 0, 7) . '-01');
+    for (; $d <= $end; $d = $d->modify('+1 month')) $out[] = $d->format('Y-m');
+    return $out;
+}
+
+/** The postings that match the filters today, on the live database (the same count as the list). */
+function ab_active_count(array $params): int {
+    $f = build_filters($params);
+    $w = $f['where'];
+    $b = $f['binds'];
+    $join = '';
+    if ($f['fts'] && ($m = fts_query((string)$params['q'])) !== '') {
+        $join = 'JOIN job_postings_fts fts ON fts.rowid = j.id';
+        $w[] = 'job_postings_fts MATCH ?';
+        $b[] = $m;
+    }
+    $st = db()->prepare('SELECT COUNT(*) FROM job_postings j ' . $join . ($w ? ' WHERE ' . implode(' AND ', $w) : ''));
+    $st->execute($b);
+    return (int)$st->fetchColumn();
+}
+
+/**
+ * The history of a search: postings published in each month from AB_HISTORY_FROM, and the median pay.
+ *
+ * Counts postings, not `nr_posturi` (DATA-NR-POSTURI). All postings count, closed ones too (status
+ * `all`). The text search `q` is ignored: history.sqlite has no FTS. The pay is SALARY_EXPR, the
+ * figure that the salary filter and the list use (stated pay, else the estimate); the median is of
+ * the lower end of the gross figure, shown as net with net_from_gross().
+ *
+ * @return array{available:bool, months:list<array<string,mixed>>, total:int, q_ignored:bool, built:?string}
+ */
+function ab_history(array $params, string $today): array {
+    $none = ['available' => false, 'months' => [], 'total' => 0, 'q_ignored' => false, 'built' => null];
+    $h = history_db();
+    if (!$h) return $none;
+    $q_ignored = trim((string)($params['q'] ?? '')) !== '';
+    $p = array_diff_key($params, array_flip(['q', 'page', 'sort', 'title', 'status']));
+    $p['status'] = 'all';
+    $months = array_fill_keys(ab_months($today), ['n' => 0, 'figures' => []]);
+    try {
+        $f = build_filters($p);
+        $w = $f['where'];
+        $w[] = 'j.published_at >= ?';
+        $st = $h->prepare('SELECT substr(j.published_at, 1, 7) AS m, CAST(' . SALARY_EXPR . ' AS REAL) AS s FROM job_postings j WHERE ' . implode(' AND ', $w));
+        $st->execute(array_merge($f['binds'], [AB_HISTORY_FROM . '-01']));
+        foreach ($st->fetchAll() as $r) {
+            if (!isset($months[$r['m']])) continue;
+            $months[$r['m']]['n']++;
+            if ($r['s'] !== null && (float)$r['s'] > 0) $months[$r['m']]['figures'][] = (float)$r['s'];
+        }
+        $built = $h->query('SELECT built_at FROM build_meta WHERE id = 1')->fetchColumn() ?: null;
+    } catch (Throwable $e) {
+        // A filter that the history file cannot answer (for example a column it lacks).
+        return $none;
+    }
+    $out = [];
+    $total = 0;
+    $current = substr($today, 0, 7);
+    foreach ($months as $m => $v) {
+        $fig = $v['figures'];
+        sort($fig);
+        $c = count($fig);
+        $median = $c === 0 ? null : ($c % 2 ? $fig[intdiv($c, 2)] : ($fig[$c / 2 - 1] + $fig[$c / 2]) / 2);
+        $out[] = [
+            'month' => $m, 'n' => $v['n'], 'figures' => $c,
+            'net' => $median === null ? null : (int)(round(net_from_gross($median) / 10) * 10),
+            'partial' => $m === $current,
+        ];
+        $total += $v['n'];
+    }
+    return ['available' => true, 'months' => $out, 'total' => $total, 'q_ignored' => $q_ignored, 'built' => $built ? (string)$built : null];
+}
+
+/** "mai 2026" for 2026-05. */
+function ab_month_label(string $ym): string {
+    static $names = ['', 'ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+    return $names[(int)substr($ym, 5, 2)] . ' ' . substr($ym, 0, 4);
+}

@@ -1,0 +1,262 @@
+<?php
+/**
+ * ALERT-BUILDER — /alerte/nou/ and history.sqlite (brief docs/briefs/2026-12-09-alert-builder-history.md).
+ *
+ * The history file is the fixture database plus 12 closed postings of the regime `militara`, published in
+ * June, July and September 2026. The live fixture has no such posting, so the alert has 0 active matches
+ * and a non-empty history. Also checks the facet toggle of the list (phase 3).
+ *
+ * Usage: php tests/alert_builder_test.php
+ */
+
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/fixtures/build_db.php';
+require_once __DIR__ . '/fixtures/server.php';
+require_once __DIR__ . '/fixtures/make_alerts.php';
+require_once __DIR__ . '/fixtures/page_helpers.php';
+
+putenv('POSTURI_TODAY=2026-10-03');
+$tmp = sys_get_temp_dir() . '/posturi-builder-' . getmypid();
+mkdir($tmp);
+$alerts_dir = $tmp . '/alerts';
+make_alerts_dir($alerts_dir);
+putenv('ALERTS_DIR=' . $alerts_dir);
+
+$main = $tmp . '/main.sqlite';
+$hist = $tmp . '/history.sqlite';
+build_fixture_db($main);
+
+// ---- The history fixture: the live fixture and 12 clones of posting 1001 ----
+copy($main, $hist);
+$h = new PDO('sqlite:' . $hist);
+$h->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$cols = array_column($h->query('PRAGMA table_info(job_postings)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+// month => [number of clones, gross figure of the clones]; 2 of the 3 June clones also have the sector `sanatate`.
+$plan = ['2026-06' => [3, 4000], '2026-07' => [5, 5000], '2026-09' => [4, 6000]];
+$next = 90000;
+foreach ($plan as $month => [$n, $gross]) {
+    for ($i = 0; $i < $n; $i++) {
+        $id = ++$next;
+        $over = [
+            'id' => $id, 'url' => "'https://example.test/h$id'", 'job_regime' => "'militara'", 'published_at' => "'$month-1" . ($i + 1) . "'",
+            'application_status' => "'closed'", 'sal_min' => $gross, 'sal_max' => $gross, 'inf_salary_min' => 'NULL', 'pay_min' => 'NULL',
+            'project_hire' => 0, 'v4_employer_sector' => $month === '2026-06' && $i < 2 ? "'sanatate'" : "''",
+            // a value that only the history holds: no live posting has it
+            'v3_schedule' => $month === '2026-09' && $i === 0 ? "'tura_noua'" : "''",
+        ];
+        $sel = implode(', ', array_map(fn($c) => $over[$c] ?? $c, $cols));
+        $h->exec('INSERT INTO job_postings (' . implode(', ', $cols) . ') SELECT ' . $sel . ' FROM job_postings WHERE id = 1001');
+    }
+}
+$h->exec("UPDATE build_meta SET built_at = '2026-10-03T05:00:00+00:00' WHERE id = 1");
+$h = null;
+putenv('POSTURI_DB=' . $main);
+putenv('POSTURI_HISTORY_DB=' . $hist);
+
+require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../query.php';
+require_once __DIR__ . '/../inc/alerts.php';
+require_once __DIR__ . '/../inc/alert_builder.php';
+
+run_suite('the builder covers every parameter of the list', function () {
+    $all = array_merge(QUERY_SCALARS, MULTI_PARAMS, QUERY_FACETS);
+    $known = array_merge(ab_params(), array_keys(AB_LEFT_OUT));
+    $missing = array_values(array_diff($all, $known));
+    assert_same([], $missing, 'every list parameter is in the builder or in AB_LEFT_OUT (with its reason)');
+    $unknown = array_values(array_diff(ab_params(), $all));
+    assert_same([], $unknown, 'every parameter of the builder is a list parameter');
+    foreach (['page', 'sort', 'title', 'status', 'expires_after', 'expires_before'] as $p) {
+        assert_true(isset(AB_LEFT_OUT[$p]) && !in_array($p, ab_params(), true), "$p is left out");
+    }
+    $interes = array_values(array_filter(ab_groups(), fn($g) => $g['param'] === 'interes'))[0]['vocab'];
+    foreach (INTERES_PHASE_B as $v) assert_true(!isset($interes[$v]), "the phase B value $v needs the anomaly tables: not offered");
+});
+
+run_suite('history_db() answers null for a missing file, and a file that is not a database', function () {
+    $code = 'require %s; require %s; var_dump(history_db());';
+    $run = function (string $path) use ($code): string {
+        $env = ['POSTURI_HISTORY_DB' => $path, 'POSTURI_DB' => $GLOBALS['main'], 'POSTURI_TODAY' => '2026-10-03'] + getenv();
+        $p = proc_open([PHP_BINARY, '-r', sprintf($code, var_export(__DIR__ . '/../db.php', true), var_export(__DIR__ . '/../helpers.php', true))],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        proc_close($p);
+        return trim($out);
+    };
+    assert_same('NULL', $run($GLOBALS['tmp'] . '/no-such-file.sqlite'), 'a missing file');
+    file_put_contents($GLOBALS['tmp'] . '/garbage.sqlite', 'this is not a database');
+    assert_same('NULL', $run($GLOBALS['tmp'] . '/garbage.sqlite'), 'a file that is not a database');
+    file_put_contents($GLOBALS['tmp'] . '/empty.sqlite', '');
+    assert_same('NULL', $run($GLOBALS['tmp'] . '/empty.sqlite'), 'an empty file');
+    assert_true(str_contains($run($GLOBALS['hist']), 'object('), 'the real file gives a connection');
+});
+
+run_suite('history_db() is read-only', function () {
+    $pdo = history_db();
+    assert_true($pdo !== null, 'the fixture history opens');
+    $failed = false;
+    try { $pdo->exec('DELETE FROM job_postings'); } catch (Throwable $e) { $failed = true; }
+    assert_true($failed, 'a write is refused (query_only)');
+});
+
+run_suite('ab_history(): postings and median pay per month, status ignored', function () {
+    $f = ['regime' => ['militara']];
+    assert_same(0, ab_active_count($f), 'no live posting has the regime: 0 active matches');
+    $r = ab_history($f, '2026-10-03');
+    assert_true($r['available'], 'the history is available');
+    assert_same(12, $r['total'], 'total');
+    $by = array_column($r['months'], null, 'month');
+    assert_same(['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'], array_keys($by), 'months from 2026-05 to the month of today');
+    assert_same([0, 3, 5, 0, 4, 0], array_column($r['months'], 'n'), 'postings per month (closed ones count)');
+    assert_same([0, 3, 5, 0, 4, 0], array_column($r['months'], 'figures'), 'postings with a figure');
+    assert_same((int)(round(net_from_gross(4000) / 10) * 10), $by['2026-06']['net'], 'June median, net of 4000 gross, to 10 lei');
+    assert_same((int)(round(net_from_gross(6000) / 10) * 10), $by['2026-09']['net'], 'September median');
+    assert_same(null, $by['2026-08']['net'], 'no figure, no median');
+    assert_true($by['2026-10']['partial'] && !$by['2026-09']['partial'], 'the current month is partial');
+    assert_same('2026-10-03T05:00:00+00:00', $r['built'], 'the build time of the file');
+    // The text search is ignored by the history (no FTS), and the result says so.
+    $q = ab_history($f + ['q' => 'orice'], '2026-10-03');
+    assert_same(12, $q['total'], 'q does not narrow the history');
+    assert_true($q['q_ignored'], 'q_ignored is set');
+    // Two filters narrow it: 2 postings of the sector.
+    assert_same(2, ab_history($f + ['sector' => ['sanatate']], '2026-10-03')['total'], 'two filters');
+    // A posting of May is outside the fixture: months before the first posting are 0, not missing.
+    assert_same(0, $by['2026-05']['n'], 'a month with no posting is 0');
+});
+
+run_suite('the same filters, the same key: the button sends search_key()', function () {
+    $params = ab_filters(validated_query(['regime' => ['militara'], 'judet' => ['cluj', 'bacau', ''], 'page' => '3', 'sort' => 'salary', 'status' => 'active', 'q' => '  '])[0]);
+    assert_same(['judet' => ['cluj', 'bacau'], 'regime' => ['militara']], $params, 'empty values, page, sort and status are not filters of the alert');
+    $key = search_key($params);
+    assert_true(al_parse_key($key, true) !== null, 'the subscribe form accepts the key');
+    assert_same('judet%5B%5D=bacau&judet%5B%5D=cluj&regime%5B%5D=militara', $key, 'sorted and encoded as in ADR 0001');
+    $skill = ab_filters(validated_query(['skill' => ['Excel'], 'skill_mode' => 'all'])[0]);
+    assert_same(['skill' => ['Excel']], $skill, 'skill_mode=all is the default of the group: not in the key');
+    assert_same(['skill' => ['Excel'], 'skill_mode' => 'any'], ab_filters(validated_query(['skill' => ['Excel'], 'skill_mode' => 'any'])[0]), 'skill_mode=any stays');
+    assert_same([], ab_filters(validated_query(['skill_mode' => 'any'])[0]), 'skill_mode alone is no filter');
+    assert_same([], ab_filters(validated_query(['status' => 'closed', 'employer' => 'x', 'eqf' => ['6']])[0]), 'a parameter that the builder leaves out is dropped');
+});
+
+// ---- The pages ----
+$srv = start_fixture_server($main);
+$base = $srv['base'];
+
+run_suite('/alerte/nou/: the empty form shows every group, and the options that no live posting has', function () use ($base) {
+    [$status, $body, $headers] = http_page($base, '/alerte/nou/');
+    assert_same(200, $status, 'status');
+    assert_contains('no-store', $headers['cache-control'] ?? '', 'not cached');
+    assert_not_contains('data-ab-result', $body, 'no result before a submit');
+    $x = xp($body);
+    foreach (ab_groups() as $g) {
+        $sel = $g['kind'] === 'switch' ? '//input[@name="' . $g['param'] . '"]' : ($g['kind'] === 'computer' ? '//select[@name="computer"]'
+             : ($g['kind'] === 'text' ? '//input[@name="q"]' : '//*[@data-ab-group="' . $g['param'] . '"]'));
+        assert_true($x->query($sel)->length > 0, 'group ' . $g['param']);
+    }
+    // The vocabulary has the value although no live posting has it, and so does a value that only the history holds.
+    assert_true($x->query('//input[@name="regime[]" and @value="militara"]')->length === 1, 'militara (vocabulary)');
+    assert_true($x->query('//input[@name="schedule[]" and @value="tura_noua"]')->length === 1, 'tura_noua (only in history.sqlite)');
+    assert_true($x->query('//input[@name="remote" and @type="checkbox"]')->length === 1, 'the switch Telemuncă sau hibrid');
+    assert_true($x->query('//datalist[@id="ab-list-occupation"]/option')->length > 0, 'occupations come as a datalist, not as checkboxes');
+    assert_true($x->query('//input[@name="occupation[]" and @list="ab-list-occupation"]')->length >= 1, 'occupation fields');
+    assert_true($x->query('//input[@name="occupation[]" and @type="checkbox"]')->length === 0, 'no checkbox for an occupation');
+    assert_well_formed($body, 'the page');
+    // The list page does not offer tura_noua (no live posting), the builder does.
+    [, $list] = http_page($base, '/posturi/');
+    assert_not_contains('value="tura_noua"', $list, 'the list hides the option');
+});
+
+run_suite('/alerte/nou/?regime[]=militara: 0 active matches, a history, the key of the button', function () use ($base) {
+    [$status, $body] = http_page($base, '/alerte/nou/?regime%5B%5D=militara');
+    assert_same(200, $status, 'status');
+    $x = xp($body);
+    assert_contains('niciun anunț activ', trim($x->query('//*[@data-ab-active]')->item(0)->textContent), 'active count');
+    assert_same(6, $x->query('//tr[@data-ab-month]')->length, 'six months, 2026-05 to 2026-10');
+    $row = $x->query('//tr[@data-ab-month="2026-07"]/td');
+    assert_same('5', trim($row->item(0)->textContent), 'July postings');
+    assert_true($x->query('//svg[@data-ab-chart]')->length === 1, '12 postings: a chart');
+    assert_same(0, $x->query('//*[@data-ab-rare]')->length, 'not rare');
+    $href = $x->query('//a[@data-ab-subscribe-link]')->item(0)?->getAttribute('href') ?? '';
+    parse_str((string)parse_url($href, PHP_URL_QUERY), $q);
+    assert_same(search_key(['regime' => ['militara']]), $q['cheie'] ?? null, 'the key of the button is search_key() of the filters');
+    assert_same('/alerte/abonare/', parse_url($href, PHP_URL_PATH), 'the button opens the subscribe form');
+    assert_true(al_parse_key($q['cheie'] ?? '', true) !== null, 'the subscribe form takes the key');
+    assert_true($x->query('//input[@name="regime[]" and @value="militara" and @checked]')->length === 1, 'the form keeps the choice');
+    // The subscribe page accepts the key from the button.
+    [$s2, $sub] = http_page($base, $href);
+    assert_same(200, $s2, 'the subscribe form opens with the key');
+    assert_contains('Alertă pe email', $sub, 'subscribe form');
+    assert_not_contains('Căutarea nu este validă', $sub, 'valid key');
+    // The link to the list is the same key.
+    $list_href = $x->query('//*[@data-ab-active]//a')->item(0)->getAttribute('href');
+    assert_same('/?' . search_key(['regime' => ['militara']]), $list_href, 'list link');
+});
+
+run_suite('/alerte/nou/: fewer than 10 postings in the history says "rar" and draws no chart', function () use ($base) {
+    [, $body] = http_page($base, '/alerte/nou/?regime%5B%5D=militara&sector%5B%5D=sanatate');
+    $x = xp($body);
+    assert_same('rar: 2 anunțuri din mai 2026', trim($x->query('//*[@data-ab-rare]')->item(0)->textContent), 'the sentence');
+    assert_same(0, $x->query('//svg[@data-ab-chart]')->length, 'no chart');
+    [, $q] = http_page($base, '/alerte/nou/?regime%5B%5D=militara&q=spital');
+    assert_contains('nu folosește cuvintele căutate', $q, 'q note');
+});
+
+run_suite('/alerte/nou/: bad input', function () use ($base) {
+    [$s, $b] = http_page($base, '/alerte/nou/?q%5B%5D=x');
+    assert_same(400, $s, 'an array for a scalar parameter is a 400');
+    assert_contains('nu acceptă valori multiple', $b, 'reason');
+    [$s2, $b2] = http_page($base, '/alerte/nou/?page=2&sort=salary');
+    assert_same(200, $s2, 'only page and sort');
+    assert_contains('Alege cel puțin un filtru', $b2, 'no filter');
+    [$s3, $b3] = http_page($base, '/alerte/nou/?judet%5B%5D=nu-exista');
+    assert_same(200, $s3, 'an unknown value is not an error');
+    assert_contains('niciun anunț activ', $b3, 'it matches nothing');
+});
+
+run_suite('the links to the builder', function () use ($base) {
+    [, $home] = http_page($base, '/alerte/');
+    assert_contains('href="/alerte/nou/"', $home, '/alerte/');
+    [, $saved] = http_page($base, '/salvate/');
+    assert_contains('href="/alerte/nou/"', $saved, '/salvate/');
+    [, $list] = http_page($base, '/posturi/');
+    assert_contains('Nu găsești o opțiune?', $list, 'end of the filter list');
+    assert_contains('href="/alerte/nou/"', $list, 'link at the end of the filter list');
+});
+
+run_suite('the filter list renders the options without postings, hidden, and one toggle', function () use ($base) {
+    [, $list] = http_page($base, '/posturi/');
+    $x = xp($list);
+    assert_true($x->query('//input[@data-empty-toggle]')->length === 1, 'one toggle');
+    assert_same(null, $x->query('//input[@data-empty-toggle]')->item(0)->attributes->getNamedItem('name'), 'the toggle has no name: it never reaches the URL');
+    assert_true($x->query('//*[contains(@class,"facet-row-empty")]')->length > 10, 'hidden zero-count rows');
+    // The schedule group has live options; the empty group "Tip concurs" has none, so the whole group is hidden by a class.
+    assert_true($x->query('//details[contains(@class,"facet-group-empty")]')->length >= 1, 'a group with no live option is hidden by a class');
+    foreach ($x->query('//*[contains(@class,"facet-row-empty")]//input[@type="checkbox" and not(@disabled)]') as $in) {
+        assert_true(false, 'an empty row must be disabled: ' . $in->getAttribute('value'));
+    }
+    assert_true($x->query('//*[contains(@class,"facet-row-empty")]//input[@name="regime[]" and @value="militara"]')->length === 1, 'militara is in the list, hidden');
+    // The URL, the key and the page cache do not change: the same request has the same facets whatever the browser chose.
+    assert_not_contains('show_empty', $list, 'no URL parameter');
+});
+
+stop_fixture_server($srv, $main);
+
+// ---- The history file is missing ----
+putenv('POSTURI_HISTORY_DB=' . $tmp . '/gone.sqlite');
+build_fixture_db($main);
+$srv = start_fixture_server($main);
+run_suite('the builder with no history file: the count of active postings, a message, no failure', function () use ($srv) {
+    [$s, $b] = http_page($srv['base'], '/alerte/nou/?judet%5B%5D=cluj');
+    assert_same(200, $s, 'the page does not fail');
+    $x = xp($b);
+    assert_true($x->query('//*[@data-ab-history-missing]')->length === 1, 'says that the history is not available');
+    assert_true(str_contains(trim($x->query('//*[@data-ab-active]')->item(0)->textContent), 'active'), 'the active count shows');
+    assert_same(0, $x->query('//svg[@data-ab-chart]')->length, 'no chart');
+    assert_true($x->query('//a[@data-ab-subscribe-link]')->length === 1, 'the subscribe button stays');
+    [$s2] = http_page($srv['base'], '/alerte/nou/');
+    assert_same(200, $s2, 'the empty form opens');
+});
+stop_fixture_server($srv, $main);
+
+foreach (glob($tmp . '/*') ?: [] as $f) { is_dir($f) ? array_map('unlink', glob($f . '/*') ?: []) : @unlink($f); if (is_dir($f)) @rmdir($f); }
+@rmdir($tmp);
+
+finish();

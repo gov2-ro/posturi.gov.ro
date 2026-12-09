@@ -21,6 +21,17 @@ const AB_RARE_BELOW = 10;
 const AB_SALARY_MIN_FIGURES = 5;
 
 /**
+ * The upper end of the pay figure that SALARY_EXPR gives the lower end of, from the same source: the range of
+ * the law in force (`pay_max`), else the stated maximum, else the estimate. A source without a maximum gives
+ * its lower end. On 2026-11-23, 61% of the postings with a figure had a range, the top 1.49 times the bottom
+ * on average (up to 4.5), so the lower end alone reads as a starting pay.
+ */
+const AB_SALARY_HIGH_EXPR = 'CASE WHEN j.project_hire = 1 THEN ' . PROJECT_MONTH_EXPR . '
+    WHEN j.pay_min IS NOT NULL THEN MAX(j.pay_min, COALESCE(j.pay_max, j.pay_min))
+    WHEN j.inf_salary_min IS NOT NULL THEN MAX(j.inf_salary_min, COALESCE(j.inf_salary_max, j.inf_salary_min))
+    ELSE MAX(j.sal_min, COALESCE(j.sal_max, j.sal_min)) END';
+
+/**
  * Parameters of the list that the builder does not offer, with the reason. A test checks that every
  * parameter of QUERY_SCALARS, MULTI_PARAMS and QUERY_FACETS is in the builder or here.
  */
@@ -221,17 +232,20 @@ function ab_history(array $params, string $today): array {
     $q_ignored = trim((string)($params['q'] ?? '')) !== '';
     $p = array_diff_key($params, array_flip(['q', 'page', 'sort', 'title', 'status']));
     $p['status'] = 'all';
-    $months = array_fill_keys(ab_months($today), ['n' => 0, 'figures' => []]);
+    $months = array_fill_keys(ab_months($today), ['n' => 0, 'figures' => [], 'highs' => []]);
     try {
         $f = build_filters($p);
         $w = $f['where'];
         $w[] = 'j.published_at >= ?';
-        $st = $h->prepare('SELECT substr(j.published_at, 1, 7) AS m, CAST(' . SALARY_EXPR . ' AS REAL) AS s FROM job_postings j WHERE ' . implode(' AND ', $w));
+        $st = $h->prepare('SELECT substr(j.published_at, 1, 7) AS m, CAST(' . SALARY_EXPR . ' AS REAL) AS s, CAST(' . AB_SALARY_HIGH_EXPR . ' AS REAL) AS s_hi FROM job_postings j WHERE ' . implode(' AND ', $w));
         $st->execute(array_merge($f['binds'], [AB_HISTORY_FROM . '-01']));
         foreach ($st->fetchAll() as $r) {
             if (!isset($months[$r['m']])) continue;
             $months[$r['m']]['n']++;
-            if ($r['s'] !== null && (float)$r['s'] > 0) $months[$r['m']]['figures'][] = (float)$r['s'];
+            if ($r['s'] !== null && (float)$r['s'] > 0) {
+                $months[$r['m']]['figures'][] = (float)$r['s'];
+                $months[$r['m']]['highs'][] = max((float)$r['s'], (float)($r['s_hi'] ?? 0));
+            }
         }
         $built = $h->query('SELECT built_at FROM build_meta WHERE id = 1')->fetchColumn() ?: null;
     } catch (Throwable $e) {
@@ -242,13 +256,19 @@ function ab_history(array $params, string $today): array {
     $total = 0;
     $current = substr($today, 0, 7);
     foreach ($months as $m => $v) {
-        $fig = $v['figures'];
-        sort($fig);
-        $c = count($fig);
-        $median = $c === 0 ? null : ($c % 2 ? $fig[intdiv($c, 2)] : ($fig[$c / 2 - 1] + $fig[$c / 2]) / 2);
+        $c = count($v['figures']);
+        // Each end has its own median.
+        $med = static function (array $fig): float {
+            sort($fig);
+            $n = count($fig);
+            return $n % 2 ? $fig[intdiv($n, 2)] : ($fig[$n / 2 - 1] + $fig[$n / 2]) / 2;
+        };
+        $net = static fn(float $g): int => (int)(round(net_from_gross($g) / 10) * 10);
+        $ok = $c > 0;
         $out[] = [
             'month' => $m, 'n' => $v['n'], 'figures' => $c,
-            'net' => $median === null ? null : (int)(round(net_from_gross($median) / 10) * 10),
+            'net' => $ok ? $net($med($v['figures'])) : null,
+            'net_hi' => $ok ? $net($med($v['highs'])) : null,
             'partial' => $m === $current,
         ];
         $total += $v['n'];

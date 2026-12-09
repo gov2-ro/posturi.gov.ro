@@ -111,6 +111,10 @@ run_suite('ab_history(): postings and median pay per month, status ignored', fun
     assert_same((int)(round(net_from_gross(4000) / 10) * 10), $by['2026-06']['net'], 'June median, net of 4000 gross, to 10 lei');
     assert_same((int)(round(net_from_gross(6000) / 10) * 10), $by['2026-09']['net'], 'September median');
     assert_same(null, $by['2026-08']['net'], 'no figure, no median');
+    foreach ($r['months'] as $m) {
+        if ($m['net'] !== null) assert_true($m['net_hi'] >= $m['net'], "{$m['month']}: the median of the upper ends is not below the lower one");
+    }
+    assert_same(null, $by['2026-08']['net_hi'], 'no figure, no upper median');
     assert_true($by['2026-10']['partial'] && !$by['2026-09']['partial'], 'the current month is partial');
     assert_same('2026-10-03T05:00:00+00:00', $r['built'], 'the build time of the file');
     // The text search is ignored by the history (no FTS), and the result says so.

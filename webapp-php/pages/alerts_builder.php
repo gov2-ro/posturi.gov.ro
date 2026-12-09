@@ -93,7 +93,7 @@ require __DIR__ . '/../inc/header.php';
         <thead><tr>
           <th scope="col">Luna</th>
           <th scope="col" class="g2-cell-num">Anunțuri</th>
-          <th scope="col" class="g2-cell-num">Salariu net median</th>
+          <th scope="col" class="g2-cell-num">Salariu net median<br><span class="font-normal">de început – maxim</span></th>
           <th scope="col" class="g2-cell-num">Anunțuri cu salariu</th>
         </tr></thead>
         <tbody>
@@ -101,7 +101,7 @@ require __DIR__ . '/../inc/header.php';
           <tr data-ab-month="<?= e($m['month']) ?>">
             <th scope="row"><?= e(ab_month_label($m['month'])) ?><?= $m['partial'] ? ' (în curs)' : '' ?></th>
             <td class="g2-cell-num"><?= e($fmt($m['n'])) ?></td>
-            <td class="g2-cell-num"><?= $m['net'] === null ? '–' : e($fmt($m['net'])) . ' lei' ?></td>
+            <td class="g2-cell-num"><?= $m['net'] === null ? '–' : e($fmt($m['net'])) . ($m['net_hi'] > $m['net'] ? '–' . e($fmt($m['net_hi'])) : '') . ' lei' ?></td>
             <td class="g2-cell-num"><?= e($fmt($m['figures'])) ?></td>
           </tr>
 <?php endforeach; ?>
@@ -110,7 +110,7 @@ require __DIR__ . '/../inc/header.php';
     </div>
     <ul class="mt-3 max-w-3xl list-disc space-y-1 pl-5 text-sm text-ink-muted" data-ab-notes>
       <li>Istoricul numără anunțurile, nu posturile. Include și anunțurile închise.</li>
-      <li>Salariul este cel anunțat, altfel cel estimat. Valoarea este net lunar, de la limita de jos. Mediana are sens de la <?= (int)AB_SALARY_MIN_FIGURES ?> cifre în sus.</li>
+      <li>Salariul este cel anunțat, altfel cel estimat, net lunar. Prima cifră este mediana salariilor de început (fără vechime și gradații). A doua este mediana salariilor maxime ale acelorași anunțuri. Salariul unei persoane depinde de vechime și de grad. Mediana are sens de la <?= (int)AB_SALARY_MIN_FIGURES ?> anunțuri cu salariu în sus.</li>
 <?php if ($hist['q_ignored']): ?>
       <li data-ab-q-note>Istoricul nu folosește cuvintele căutate. Alerta le folosește.</li>
 <?php endif; ?>

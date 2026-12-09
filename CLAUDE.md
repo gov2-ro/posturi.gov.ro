@@ -60,6 +60,10 @@ Two files carry the project memory between sessions. Create each file with the f
 
 Record a design rule that the projects depend on as an ADR in `docs/decisions/NNNN-title.md`.
 
+**`docs/RELEASES.md`** — one entry for each code deploy to the live site, newest first, titled by the date (and the code commit of `/versiuni.json`). Data deploys are not releases.
+- When a visitor sees the change, add `  - Vizitatori: <one Romanian sentence>` in the same commit: at most 25 words, active voice, no internal names (no brief, ADR, file, commit or test).
+- gov2.ro collects these lines for its changelog (brief `docs/briefs/2026-12-09-zeus-release-lines.md`).
+
 ## Opus designs, Sonnet builds
 
 The work is divided by model. **When you are Opus**, give implementation and well-defined future work to Sonnet by default:

@@ -30,7 +30,7 @@ require __DIR__ . '/../inc/header.php';
 <div class="w-full px-4 sm:px-6 py-6">
   <h1 class="font-display text-[1.7rem] sm:text-[2rem] font-semibold italic leading-tight text-ink">Confirmă abonarea</h1>
 <?php if ($row === null): ?>
-  <?= al_notice('alert', 'Linkul nu este valid sau a expirat. Abonează-te din nou din <a href="/salvate/" class="underline">Salvate</a>.') ?>
+  <?= al_notice('alert', 'Linkul nu este valid sau a expirat. Abonează-te din nou din <a href="/salvate/" class="underline">Urmărește</a>.') ?>
 <?php elseif ($done): ?>
   <?= al_notice('ok', 'Abonarea este confirmată. Primești un rezumat la fiecare 3 zile, când apar anunțuri noi.') ?>
   <p class="mt-3 text-sm"><a href="/alerte/abonari/<?= (int)$row['id'] ?>/<?= e($al_token) ?>" class="text-gov underline">Abonamentele mele</a></p>

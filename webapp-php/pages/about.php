@@ -179,7 +179,7 @@ require __DIR__ . '/../inc/header.php';
         <hr /><?= toc_h2($toc, 'anunturi-expirate') ?>
         <p>
           Păstrăm un anunț în listă cât timp este publicat pe posturi.gov.ro. După ce expiră sau este anulat,
-          dispare din căutare. Anunțurile salvate rămân în lista dvs. de <a href="/salvate/" class="text-gov hover:underline">Salvate</a>,
+          dispare din căutare. Anunțurile salvate rămân în pagina <a href="/salvate/" class="text-gov hover:underline">Urmărește</a>,
           marcate ca indisponibile.
         </p>
 

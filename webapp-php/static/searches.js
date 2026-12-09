@@ -25,7 +25,7 @@
   var SORTS = ['', 'deadline', 'employer', 'salary'];
   var LABEL_MAX = 80;       // default label, cut from the chips
   var LABEL_STORE_MAX = 200;
-  var LIMIT_TEXT = 'Ai atins limita de ' + LIMIT + ' căutări salvate. Șterge una din Salvate, apoi încearcă din nou.';
+  var LIMIT_TEXT = 'Ai atins limita de ' + LIMIT + ' căutări salvate. Șterge una din pagina „Urmărește”, apoi încearcă din nou.';
   var CHANGED = 'posturi:searches-changed';
   var KEY_RE = /^[A-Za-z0-9_.~!'()*%=&-]+$/;
   var ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;

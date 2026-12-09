@@ -54,7 +54,7 @@ require __DIR__ . '/../inc/header.php';
 <?php if ($state === 'unavailable'): ?>
   <?= al_notice('note', 'Alertele pe email nu sunt disponibile încă. Încearcă mai târziu.') ?>
 <?php elseif ($state === 'bad-key'): ?>
-  <?= al_notice('alert', 'Căutarea nu este validă. Deschide <a href="/salvate/" class="underline">Salvate</a> și încearcă din nou.') ?>
+  <?= al_notice('alert', 'Căutarea nu este validă. Deschide <a href="/salvate/" class="underline">Urmărește</a> și încearcă din nou.') ?>
 <?php elseif ($state === 'rate'): ?>
   <?= al_notice('alert', 'Prea multe cereri de la această adresă de rețea. Încearcă din nou peste o oră.') ?>
 <?php elseif ($state === 'sent'): ?>
@@ -70,7 +70,7 @@ require __DIR__ . '/../inc/header.php';
   } catch (e) {}
   </script>
   <p class="mt-3 max-w-2xl text-sm text-ink-muted">Nu găsești mesajul? Caută în Spam. Abonarea nu este activă până nu confirmi.</p>
-  <p class="mt-4"><a href="/salvate/" class="text-sm text-gov hover:underline">← Înapoi la Salvate</a></p>
+  <p class="mt-4"><a href="/salvate/" class="text-sm text-gov hover:underline">← Înapoi la Urmărește</a></p>
 <?php else: ?>
   <p class="mt-3 max-w-2xl text-sm text-ink-muted">Primești un rezumat la fiecare 3 zile, când apar anunțuri noi pentru această căutare:</p>
   <p class="mt-2 font-display text-lg font-semibold italic text-ink"><a href="<?= e(al_list_href($key)) ?>" class="hover:text-gov"><?= e($label) ?></a></p>

@@ -132,7 +132,7 @@ test('the cap of 10: a full list refuses the 11th and keeps every old entry', as
   const limit = page.locator('[data-employer-limit]');
   await expect(limit).toBeVisible();
   await expect(limit).toContainText('Urmărești deja 10 angajatori');
-  await expect(limit.getByRole('link', { name: 'Salvate' })).toHaveAttribute('href', '/salvate/?vedere=liste');
+  await expect(limit.getByRole('link', { name: 'Urmărește' })).toHaveAttribute('href', '/salvate/?vedere=liste');
   const store = await storedEmployers(page);
   expect(store.employers.map((e) => e.slug)).toEqual(ten.map((e) => e.slug));
   await noOverflow(page, 'cap message');

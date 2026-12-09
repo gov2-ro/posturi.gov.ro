@@ -30,7 +30,7 @@
   var ENDPOINT = '/preferinte-posturi.json';
   var FALLBACK_NOTE = 'Expirarea anunțului; înscriere neconfirmată';
   var NOTE_MAX = 4000;
-  var SAVE_LIMIT_TEXT = 'Ai atins limita de ' + SAVE_MAX + ' de anunțuri salvate. Elimină câteva din Salvate, apoi încearcă din nou.';
+  var SAVE_LIMIT_TEXT = 'Ai atins limita de ' + SAVE_MAX + ' de anunțuri salvate. Elimină câteva din pagina „Urmărește”, apoi încearcă din nou.';
   var STATUS_RO = {
     confirmed_open: 'Înscrieri deschise',
     unconfirmed: 'Termen neconfirmat',
@@ -418,7 +418,7 @@
     var title = el.dataset.prefTitle || 'anunț';
     var r = toggle(el, kind);
     if (r.error === 'limit') {
-      showNotice({ text: 'Ai atins limita de ' + MAX + ' de anunțuri păstrate în acest browser. Elimină câteva din Salvate sau Ascunse, apoi încearcă din nou.', link: true, focus: true });
+      showNotice({ text: 'Ai atins limita de ' + MAX + ' de anunțuri păstrate în acest browser. Elimină câteva din pagina „Urmărește” sau din Ascunse, apoi încearcă din nou.', link: true, focus: true });
       return;
     }
     if (r.error === 'savelimit') {
@@ -487,7 +487,7 @@
     var label = document.createElement('label');
     label.setAttribute('for', id);
     label.className = 'note-label';
-    label.textContent = 'Notița ta (rămâne în acest browser; o poți exporta din Salvate)';
+    label.textContent = 'Notița ta (rămâne în acest browser; o poți exporta din pagina „Urmărește”)';
     var ta = document.createElement('textarea');
     ta.id = id; ta.rows = 4; ta.maxLength = NOTE_MAX;
     ta.className = 'note-input';
@@ -531,13 +531,13 @@
       rec.notedAt = text ? now : null;
     });
     if (res.error === 'limit') {
-      showNotice({ text: 'Ai atins limita de ' + MAX + ' de anunțuri păstrate în acest browser. Elimină câteva din Salvate sau Ascunse, apoi încearcă din nou.', link: true, focus: true });
+      showNotice({ text: 'Ai atins limita de ' + MAX + ' de anunțuri păstrate în acest browser. Elimină câteva din pagina „Urmărește” sau din Ascunse, apoi încearcă din nou.', link: true, focus: true });
       return;
     }
     if (res.error) { announce('Notița nu a putut fi salvată local.'); return; }
     closeEditor(el, true);
     applyAll();
-    announce(text ? 'Notiță salvată. Anunțul apare în Salvate.' : 'Notiță ștearsă.');
+    announce(text ? 'Notiță salvată. Anunțul apare în pagina „Urmărește”.' : 'Notiță ștearsă.');
     if (!res.persisted) renderStatus();
   }
 

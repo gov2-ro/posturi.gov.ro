@@ -122,7 +122,7 @@ require __DIR__ . '/../inc/header.php';
     </div>
     <p data-employer-msg role="status" aria-live="polite" class="min-h-4 mt-1 text-xs text-ink-muted"></p>
     <p data-employer-limit hidden class="mt-1 max-w-xl border border-note-line bg-note px-3 py-2 text-xs leading-snug text-note-ink">
-      Urmărești deja 10 angajatori. Șterge unul din <a href="/salvate/?vedere=liste" class="underline">Salvate</a>, apoi încearcă din nou.
+      Urmărești deja 10 angajatori. Șterge unul din <a href="/salvate/?vedere=liste" class="underline">Urmărește</a>, apoi încearcă din nou.
     </p>
   </div>
 

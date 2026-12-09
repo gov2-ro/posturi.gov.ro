@@ -200,7 +200,7 @@ run_suite('sitemap, navigation and footer', function () use ($base) {
     assert_same(['Posturi', 'Pagini tematice', 'Urmărește', 'Proiect'], array_keys($groups), 'four footer groups');
     assert_same([['Toate posturile', '/posturi/'], ['Angajatori', '/angajatori/'], ['Statistici', '/statistici/'], ['Anomalii și abateri', '/anomalii/'], ['Pot aplica?', '/pot-aplica/'], ['Estimator de salariu', '/estimator-salariu/']], $groups['Posturi'], 'footer: Posturi');
     assert_same([['Sănătate', '/sanatate/'], ['Administrație', '/administratie/'], ['Financiar', '/financiar/'], ['Asistență socială și consiliere', '/social/'], ['Meserii și muncitori', '/meserii/']], $groups['Pagini tematice'], 'footer: Pagini tematice');
-    assert_same([['Alerte pe email', '/alerte/'], ['Flux RSS', '/posturi.rss'], ['Calendar', '/posturi.ics'], ['Salvate', '/salvate/']], $groups['Urmărește'], 'footer: Urmărește');
+    assert_same([['Alerte pe email', '/alerte/'], ['Flux RSS', '/posturi.rss'], ['Calendar', '/posturi.ics'], ['Căutări și anunțuri salvate', '/salvate/']], $groups['Urmărește'], 'footer: Urmărește');
     assert_same(['Despre și metodologie', 'Confidențialitate', 'Cod sursă', 'Pentru angajatori', 'API'], array_column($groups['Proiect'], 0), 'footer: Proiect');
     assert_same('/api/', $groups['Proiect'][4][1], 'footer: API links the docs page (API-01)');
     assert_contains('/despre/#confidentialitate', $home, 'footer: privacy anchor');

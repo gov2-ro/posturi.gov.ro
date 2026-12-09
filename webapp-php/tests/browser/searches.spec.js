@@ -10,7 +10,7 @@ const KEY = 'posturi.searches.v1';
 const PREFS = 'posturi.preferences.v1';
 const TWO = '/?judet%5B%5D=ilfov&judet%5B%5D=cluj';
 const TWO_KEY = 'judet%5B%5D=cluj&judet%5B%5D=ilfov';
-const LIMIT_TEXT = 'Ai atins limita de 4 căutări salvate. Șterge una din Salvate, apoi încearcă din nou.';
+const LIMIT_TEXT = 'Ai atins limita de 4 căutări salvate. Șterge una din pagina „Urmărește”, apoi încearcă din nou.';
 
 const pageErrors = new WeakMap();
 test.beforeEach(async ({ page }) => {

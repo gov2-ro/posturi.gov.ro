@@ -10,7 +10,7 @@ $_footer_groups = [
     'Pagini tematice' => array_map(fn($slug, $t) => [$t['label'], '/' . $slug . '/'], array_keys(themes()), themes()),
     'Urmărește' => [
         ['Alerte pe email', '/alerte/'], ['Flux RSS', '/posturi.rss'],
-        ['Calendar', '/posturi.ics'], ['Salvate', '/salvate/'],
+        ['Calendar', '/posturi.ics'], ['Căutări și anunțuri salvate', '/salvate/'],
     ],
     'Proiect' => [
         ['Despre și metodologie', '/despre/'], ['Confidențialitate', '/despre/#confidentialitate'],

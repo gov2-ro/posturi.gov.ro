@@ -2,6 +2,12 @@
 
 ## 2026
 
+### 2026-12-09 — The search builder and the history panel merged; one "complete since" month; „Urmărește” everywhere (Opus)
+
+**Done:** Reviewed and merged the branch with builder v2–v4 and LIST-HISTORY into main (no conflicts). Moved the first complete month to one constant, `HISTORY_COMPLETE_SINCE = '2026-09'` in `helpers.php`, with the evidence of API-STATS; `API_STATS_COMPLETE_SINCE` now reads it, so the API and the chart band cannot drift. Replaced the leftover „Salvate” links and messages with „Urmărește” (the page name since v3): footer, the limit and note messages in `saved.js`, `searches.js`, `employers.js`, the alert pages, the employer page, `/despre/`, `follow_cards.php`; three specs that pinned the old text. The footer item under the group „Urmărește” reads „Căutări și anunțuri salvate” (a second „Urmărește” would read oddly). „Salvate” stays where it names the category of saved postings (the Flux chip) and in code comments.
+**Hard:** An interrupted Playwright run of a builder agent left ten orphaned PHP servers on the test ports 8823–8832; every later run failed with "port already used" until they were stopped. Stop test servers when an agent is interrupted.
+**Decided:** A fixed CSS grid, not masonry, for wide screens: the HTML keeps the reading order and mobile uses it. Two aligned charts, not one with two y-axes (postings and lei). The masthead count shows only from 1 (owner: "if any").
+
 ### 2026-12-09 — ALERT-BUILDER-V4: wide screens, county tiles, compact follow block (Sonnet, from the Opus brief)
 
 **Done**

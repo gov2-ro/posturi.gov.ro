@@ -15,12 +15,6 @@ require_once __DIR__ . '/v5.php';
 
 /** First month of the history. The months before it are not continuous in the data. */
 const AB_HISTORY_FROM = '2026-05';
-/**
- * The first month whose postings are all collected: the collection did not run every day before it, so the counts of the
- * earlier months are lower than the real ones. The same value as `API_STATS_COMPLETE_SINCE` in inc/api.php (main); this branch
- * does not have it. Opus makes the API use this one constant at the merge.
- */
-const HISTORY_COMPLETE_SINCE = '2026-09';
 /** Below this many postings in the whole history, the page says "rar" and draws no chart. */
 const AB_RARE_BELOW = 10;
 /** A salary median rests on this many figures or more; below it the page says so. */

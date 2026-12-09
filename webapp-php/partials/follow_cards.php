@@ -25,5 +25,5 @@ declare(strict_types=1);
     </div>
     <?php endforeach; ?>
   </div>
-  <p>Poți și să salvezi posturi și căutări în browser. Le găsești la <a href="/salvate/" class="inline-block py-3">Salvate</a>.</p>
+  <p>Poți și să salvezi posturi și căutări în browser. Le găsești la <a href="/salvate/" class="inline-block py-3">Urmărește</a>.</p>
 </section>

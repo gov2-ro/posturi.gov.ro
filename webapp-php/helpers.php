@@ -1406,6 +1406,17 @@ const PROJECT_MONTH_EXPR = "(CASE WHEN j.proj_pay_amount > 0
     END)";
 
 /**
+ * The first month in which the collector saw every posting (brief docs/briefs/2026-12-06-api-statistici.md, version 2). One
+ * value for the statistics API (API_STATS_COMPLETE_SINCE) and the history charts (the band and the note of incomplete months).
+ * Evidence, measured on the export of 2026-11-23 (created_at = first sighting, against published_at): the first run was on
+ * 2026-05-27 (4,379 postings, those still listed); no run between 2026-07-07 and 2026-08-02 (postings of 07-09 to 07-14: 10,
+ * against about 60 a day); until 2026-08-25 a posting was first seen up to 20 days after its publication (runs every 1 to 4
+ * days, and the index scan stops early); from 2026-08-26 the first sighting is daily and the lag is 5 days at most. The first
+ * full month after 2026-08-25 is 2026-09. Change this one value when the collector history changes.
+ */
+const HISTORY_COMPLETE_SINCE = '2026-09';
+
+/**
  * The pay figure the site filters and sorts on, in SQL.
  *
  * An announced salary wins where one exists, but only 44 of 9,757 postings

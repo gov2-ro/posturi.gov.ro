@@ -355,7 +355,7 @@ test('500 distinct records: the limit never evicts a save and says what to do', 
   expect(Object.keys((await stored(page)).records).length).toBe(500);
 });
 
-const SAVE_LIMIT = 'Ai atins limita de 20 de anunțuri salvate. Elimină câteva din Salvate, apoi încearcă din nou.';
+const SAVE_LIMIT = 'Ai atins limita de 20 de anunțuri salvate. Elimină câteva din pagina „Urmărește”, apoi încearcă din nou.';
 const twenty = (n) => Array.from({ length: n }, (_, i) => rec(5000 + i, { savedAt: at(i) }));
 
 test('the 21st save is refused with the notice, and nothing is evicted', async ({ page }) => {

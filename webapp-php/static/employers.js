@@ -24,7 +24,7 @@
   var SLUG_RE = /^[A-Za-z0-9._~-]{1,200}$/;
   var ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
   var CHANGED = 'posturi:employers-changed';
-  var LIMIT_TEXT = 'Urmărești deja ' + LIMIT + ' angajatori. Șterge unul din Salvate, apoi încearcă din nou.';
+  var LIMIT_TEXT = 'Urmărești deja ' + LIMIT + ' angajatori. Șterge unul din pagina „Urmărește”, apoi încearcă din nou.';
   var MONTHS = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august',
                 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
 
@@ -163,7 +163,7 @@
       say(res.ok ? 'Angajatorul nu mai este urmărit.' : 'Nu am putut șterge angajatorul din acest browser.', false);
     } else {
       res = API.add(slug, btn.getAttribute('data-name'));
-      if (res.ok) say('Urmărești acest angajator. Îl găsești în Salvate.', false);
+      if (res.ok) say('Urmărești acest angajator. Îl găsești în pagina „Urmărește”.', false);
       else if (res.error === 'limit') say('', true);
       else say('Nu am putut salva angajatorul în acest browser.', false);
     }

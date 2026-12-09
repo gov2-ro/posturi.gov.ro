@@ -2,6 +2,19 @@
 
 ## 2026
 
+### 2026-12-09 — ALERT-BUILDER phase 0: a stop limit failed (Sonnet, from the Opus brief)
+
+**Done:** Measured the four phase-0 items. Built nothing of phase 1. Scratch files: `/private/tmp/claude-501/s/493368882426/scratchpad/alert-builder/`.
+- Tables read by `build_filters()` and the role facets: `job_postings` (21 columns on `j` plus the pay, JSON-array and plain-column facets), `posting_roles` (`posting_id`, `study_level`, `eqf_level`, `exp_years`, `exp_none_required`, `vacancy_count`, `isced_fields`, `skills`, `credentials`), `employers` (slug to id), `judete` (names, outside the filter) and `anomaly_signals` (only the phase B values of `interes`). `requirement_evidence` is not read by any filter. Keep `judete`, `employers`, `job_postings`, `posting_roles`, `build_meta` (+ `sqlite_stat1`).
+- Local PostgreSQL (September copy), Mac: `export-to-sqlite.py --active-only` 3.2 s (2 postings); full export 63.8 s (9,756 postings, 146.6 MB). Ratio 20x as measured. Per posting about 6.2 ms. The estimate for the VPS (2,705 active, 16,875 in all): about 20 s against about 108 s, ratio about 5.4x. **The limit "full export over 3 times the active export" fails.**
+- A profile of the full export: about 70% of the time is in `classify.py` (`fold`, `work_mode`, `regime`, `eu_funding`, `quality`), about 10% in `evidence.py`. The filter columns `work_mode`, `job_regime` and `funding_kind` come from `classify.py`, so a history export cannot skip most of it.
+- History file from `full-2026-11-23.sqlite` (16,875 postings) after dropping every table but the five above, then `VACUUM`: 50.5 MB, 9.3 MB gzip -1. Strip and `VACUUM` take 0.5 s. The limit of 80 MB holds.
+- 11 filter combinations on that file through PHP (`build_filters()` + count + monthly rows, status `all`): 9.0 to 25.9 ms each. The limit of 150 ms holds.
+
+**Hard:** The local PostgreSQL has 2 live postings, so the active export time is a floor of fixed costs (salary tables, archive), not a comparison. The ratio is structural: any file with every posting costs about 6 times the rows of the active slice.
+
+**Decided:** Stop, as the brief says. Opus decides whether to relax the limit (about 110 s once a day on the evening run), cache `classify` results per posting, or build the file weekly.
+
 ### 2026-11-24 — API-01 live: deploy, Cloudflare rule, attribution (Opus)
 
 **Done:** Added the Cloudflare rate-limit rule in the dashboard (zone gov2.ro, host posturi.gov2.ro + path `/api/`, 60 per 10 s per IP, block 10 s). Added the attribution (posturi.gov.ro and posturi.gov2.ro) and the API contact (cancelarie@gov2.ro) to `/api/`. Deployed code `b12909d` from the Mac. Measured on the live site:

@@ -98,6 +98,8 @@ $_sr_fmt = static fn(int $v): string => number_format($v, 0, ',', '.');
 </div>
 <?php endif; ?>
 
+<?php require __DIR__ . '/history_panel.php';   // LIST-HISTORY: closed panel, loads /istoric/ on opening ?>
+
 <?php /* The most frequent occupations, as chips (partials/occupation_chips.php): part of the result region, so a filter change updates it. */
 require __DIR__ . '/occupation_chips.php'; ?>
 

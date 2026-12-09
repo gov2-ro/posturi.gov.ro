@@ -377,6 +377,64 @@ run_suite('the filter list renders the options without postings, hidden, and one
     assert_not_contains('show_empty', $list, 'no URL parameter');
 });
 
+// ---- LIST-HISTORY: /istoric/ and the closed panel of the list ----
+run_suite('/istoric/: the fragment of a filtered key, the same numbers as the builder, cacheable', function () use ($base) {
+    $q = 'regime%5B%5D=militara';
+    [$s, $b, $h] = http_page($base, '/istoric/?' . $q);
+    assert_same(200, $s, 'status');
+    assert_contains('public', $h['cache-control'] ?? '', 'the default cache headers of a GET');
+    assert_not_contains('<html', $b, 'a fragment, not a page');
+    $x = xp($b);
+    assert_same(2, $x->query('//svg[@data-ab-chart]')->length, 'the two charts');
+    $rows = static function (DOMXPath $x): array {
+        $out = [];
+        foreach ($x->query('//tr[@data-ab-month]') as $tr) $out[$tr->getAttribute('data-ab-month')] = preg_replace('/\s+/u', ' ', trim($tr->textContent));
+        return $out;
+    };
+    [, $builder] = http_page($base, '/alerte/nou/?' . $q);
+    assert_same($rows(xp($builder)), $rows($x), 'the table of the fragment equals the table of the builder');
+    $r = ab_history(['regime' => ['militara']], '2026-10-03');
+    foreach ($r['months'] as $m) {
+        assert_contains(number_format($m['n'], 0, ',', '.'), $rows($x)[$m['month']], 'the count of ' . $m['month']);
+    }
+    assert_same(1, $x->query('//a[@data-hist-build and @href="/alerte/nou/?regime%5B%5D=militara"]')->length, 'the link to the builder, with the same key');
+    // A search with q: the history of the filters, with the note.
+    [, $bq] = http_page($base, '/istoric/?regime%5B%5D=militara&q=spital');
+    assert_contains('nu folosesc cuvintele căutate', $bq, 'the q note');
+    // The HTMX cache-buster does not change the answer.
+    [, $bh] = http_page($base, '/istoric/?' . $q . '&org.htmx.cache-buster=x');
+    assert_same($b, $bh, 'one URL, one response');
+});
+
+run_suite('/istoric/: no filter, an invalid query', function () use ($base) {
+    foreach (['/istoric/', '/istoric/?q=spital', '/istoric/?page=2&sort=new'] as $u) {
+        [$s, $b] = http_page($base, $u);
+        assert_same(200, $s, "$u: status");
+        assert_true(xp($b)->query('//*[@data-hist-empty]')->length === 1, "$u: the empty state");
+        assert_same(0, xp($b)->query('//svg')->length, "$u: no chart");
+    }
+    [$s] = http_page($base, '/istoric/?judet%5Bx%5D=1&q%5B%5D=a');
+    assert_same(400, $s, 'an invalid query');
+});
+
+run_suite('the list: the closed panel of the history, only for a search with a filter', function () use ($base) {
+    [, $b] = http_page($base, '/?judet%5B%5D=cluj&regime%5B%5D=militara&sort=new');
+    $x = xp($b);
+    $d = $x->query('//details[@data-hist-panel]');
+    assert_same(1, $d->length, 'one panel');
+    assert_same('', (string)$d->item(0)->getAttribute('open'), 'closed');
+    assert_same('/istoric/?judet%5B%5D=cluj&regime%5B%5D=militara', $d->item(0)->getAttribute('hx-get'), 'the fragment URL is the key, without sort');
+    assert_same(1, $x->query('//details[@data-hist-panel]//a[@data-hist-link and @href="/alerte/nou/?judet%5B%5D=cluj&regime%5B%5D=militara"]')->length, 'the link without JavaScript');
+    assert_not_contains('data-ab-chart', $b, 'no chart before opening');
+    foreach (['/posturi/', '/?q=spital', '/?status=closed'] as $u) {
+        [, $n] = http_page($base, $u);
+        assert_same(0, xp($n)->query('//*[@data-hist-panel]')->length, "$u: no panel");
+    }
+    // The HTMX swap carries its own panel, with the new key.
+    [, $f] = http_page($base, '/?regime%5B%5D=militara&org.htmx.cache-buster=results', ['HX-Request: true']);
+    assert_same('/istoric/?regime%5B%5D=militara', xp($f)->query('//details[@data-hist-panel]')->item(0)->getAttribute('hx-get'), 'the fragment of the list');
+});
+
 stop_fixture_server($srv, $main);
 
 // ---- The history file is missing ----
@@ -393,6 +451,14 @@ run_suite('the builder with no history file: the count of active postings, a mes
     assert_true($x->query('//form[@data-follow-email]')->length === 1, 'the follow block stays');
     [$s2] = http_page($srv['base'], '/alerte/nou/');
     assert_same(200, $s2, 'the empty form opens');
+});
+run_suite('/istoric/ with no history file: the message, no failure; the list works', function () use ($srv) {
+    [$s, $b] = http_page($srv['base'], '/istoric/?judet%5B%5D=cluj');
+    assert_same(200, $s, 'status');
+    assert_same('Istoricul nu este disponibil acum.', trim(xp($b)->query('//*[@data-hist-missing]')->item(0)->textContent), 'the text');
+    [$sl, $bl] = http_page($srv['base'], '/?judet%5B%5D=cluj');
+    assert_same(200, $sl, 'the list');
+    assert_same(1, xp($bl)->query('//*[@data-hist-panel]')->length, 'the panel stays (it loads on demand)');
 });
 stop_fixture_server($srv, $main);
 

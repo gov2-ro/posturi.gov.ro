@@ -2,6 +2,21 @@
 
 ## 2026
 
+### 2026-12-09 — LIST-HISTORY: the history of a search on the list (Sonnet, from the Opus brief)
+
+**Done**
+- Route `/istoric/` (`pages/history_fragment.php`): validates the query as every page, keeps the builder parameters (`ab_filters()`), shows `partials/history_stats.php` and a link „Construiește o alertă din această căutare →”. Empty state with no filter; „Istoricul nu este disponibil acum.” with no history file. Default cache headers, `X-Robots-Tag: noindex`.
+- `partials/history_panel.php`: closed `<details>` in `result_list.php` after the chips, so each HTMX swap brings a new closed panel with the new key. `hx-trigger="toggle once"` loads the fragment. Without JavaScript, the opened panel shows a link to `/alerte/nou/?<key>`.
+- Tests: `alert_builder_test.php` (fragment, numbers equal the builder table, 400, empty, no history file, panel) and `list_history.spec.js`.
+
+**Measured** (full-2026-11-23, hist-1123, curl, 3 runs)
+- List `judet[]=cluj`: 473 251 B before, 473 832 B after (+581 B); about 0.52 s both. List `remote=1`: 192 996 B, 193 561 B (+565 B); about 0.52 s both.
+- Fragment `judet[]=cluj`: 11 839 B, 12 ms warm (first call 110 ms). Fragment `remote=1`: 3 909 B, 12 ms ("rar": under 10 postings).
+
+**Decided**
+- The panel shows only when a filter other than `q` is set. A `q`-only search would show the history of the whole file, as `q` is ignored. Cost of the alternative: a misleading chart.
+- The no-JavaScript link is inside the opened panel, not the summary: a link in a `<summary>` fights the toggle.
+
 ### 2026-12-09 — ALERT-BUILDER-V3: examples, charts, „Urmărește” count, promotion (Sonnet, from the Opus brief)
 
 **Done**

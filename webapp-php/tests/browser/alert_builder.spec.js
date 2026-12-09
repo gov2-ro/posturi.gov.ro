@@ -63,6 +63,7 @@ test('a submitted filter shows the count, the follow block, the history and the 
   expect(decodeURIComponent(await mail.locator('input[name="cheie"]').inputValue())).toBe('has_salary=1');
   await expect(result.locator('[data-search-toggle]')).toBeVisible();
   await expect(result.locator('a[data-feed="posturi.rss"]')).toBeVisible();
+  await result.locator('details[data-follow-calendar] > summary').click();   // V4: the calendar links are in a small menu
   await expect(result.locator('a[data-gcal]')).toBeVisible();
   await expect(result.locator('a[data-webcal]')).toBeVisible();
   await noOverflow(page, 'result');
@@ -161,8 +162,8 @@ test('a filter change updates the key of the email form and the RSS link; a chip
   await page.locator('input[name="judet[]"][value="bacau"]').check();
   await expect.poll(cheie).toBe('judet[]=bacau&judet[]=cluj');
   const rss = page.locator('a[data-feed="posturi.rss"]');
-  await expect.poll(async () => decodeURIComponent((await rss.getAttribute('href')) || '')).toContain('judet[0]=bacau');
-  expect(decodeURIComponent((await rss.getAttribute('href')) || '')).toContain('judet[1]=cluj');
+  await expect.poll(async () => decodeURIComponent((await rss.getAttribute('href')) || '')).toContain('judet[0]=cluj');   // V4: the tiles are in the order of the map, not alphabetical
+  expect(decodeURIComponent((await rss.getAttribute('href')) || '')).toContain('judet[1]=bacau');
   await expect(page).toHaveURL(/bacau/);
   // The chip of Cluj: the control clears and the result follows.
   await page.locator('[data-ab-summary] [data-chip-param="judet"][data-chip-value="cluj"]').click();

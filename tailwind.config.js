@@ -33,6 +33,8 @@ module.exports = {
       full: "var(--radius-pill)",
     },
     extend: {
+      // ALERT-BUILDER-V4: the width where the alert builder shows three result columns.
+      screens: { wide: '1800px' },
       colors: {
         // Surfaces, back to front.
         page: c("page"),

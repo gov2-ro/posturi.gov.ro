@@ -435,6 +435,51 @@ run_suite('the list: the closed panel of the history, only for a search with a f
     assert_same('/istoric/?regime%5B%5D=militara', xp($f)->query('//details[@data-hist-panel]')->item(0)->getAttribute('hx-get'), 'the fragment of the list');
 });
 
+// ---- ALERT-BUILDER-V4: the county tiles and the compact follow block ----
+run_suite('the county tiles: 42 checkboxes judet[], the slugs of the home map, the same key as with the old boxes', function () use ($base) {
+    [, $b] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj&judet%5B%5D=bacau');
+    $x = xp($b);
+    $boxes = $x->query('//*[@data-ab-county-tiles]//input[@type="checkbox"]');
+    assert_same(42, $boxes->length, '42 tiles');
+    $slugs = [];
+    foreach ($boxes as $in) {
+        assert_same('judet[]', $in->getAttribute('name'), 'the field');
+        assert_true($in->getAttribute('aria-label') !== '', 'the full name is the label');
+        $slugs[] = $in->getAttribute('value');
+        $want = in_array($in->getAttribute('value'), ['cluj', 'bacau'], true);
+        assert_same($want, $in->hasAttribute('checked'), $in->getAttribute('value') . ': checked only when chosen');
+    }
+    assert_same(array_column(HOME_COUNTY_TILES, 0), $slugs, 'the slugs, in the order of the home map');
+    assert_same('Cluj', $x->query('//input[@value="cluj"]')->item(0)->getAttribute('aria-label'), 'the name');
+    assert_same(0, $x->query('//details[@data-ab-group="judet"]//label[contains(@class,"min-h-[2rem]")]')->length, 'no old list of boxes');
+    // The "Toate județele" link keeps the other filters and drops the counties.
+    [, $b2] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj&regime%5B%5D=militara');
+    assert_same('/alerte/nou/?regime%5B%5D=militara', xp($b2)->query('//a[@data-ab-clear-counties]')->item(0)->getAttribute('href'), 'clear keeps the other filters');
+    [, $b3] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj');
+    assert_same('/alerte/nou/', xp($b3)->query('//a[@data-ab-clear-counties]')->item(0)->getAttribute('href'), 'clear with only counties');
+    // A chosen value with no tile stays in the form, so the key does not change.
+    [, $b4] = http_page($base, '/alerte/nou/?judet%5B%5D=nu-exista');
+    assert_same(1, xp($b4)->query('//form[@data-ab-form]//input[@type="hidden"][@name="judet[]"][@value="nu-exista"]')->length, 'an unknown value is kept');
+});
+
+run_suite('the follow block: one row, the calendar menu, "Cum să mă abonez?" closed', function () use ($base) {
+    [, $b] = http_page($base, '/alerte/nou/?judet%5B%5D=cluj');
+    $x = xp($b);
+    $help = $x->query('//section[@id="urmareste"]//details[@data-follow-help]');
+    assert_same(1, $help->length, 'the toggle');
+    assert_false($help->item(0)->hasAttribute('open'), 'closed');
+    assert_same('Cum să mă abonez?', trim($x->query('//details[@data-follow-help]/summary')->item(0)->textContent), 'its text');
+    assert_same(1, $x->query('//details[@data-follow-help]//*[@id="feed-limits"]')->length, 'the limits are inside the toggle');
+    assert_same(0, $x->query('//details[@data-follow-help]//form')->length, 'the form is not inside');
+    $cal = $x->query('//details[@data-follow-calendar]');
+    assert_same(1, $cal->length, 'one calendar menu');
+    assert_false($cal->item(0)->hasAttribute('open'), 'closed');
+    assert_same(3, $x->query('//details[@data-follow-calendar]//a')->length, 'Google, Apple/Outlook, the .ics link');
+    assert_same(1, $x->query('//form[@data-follow-email]')->length, 'the email form');
+    assert_contains('Prin abonare ești de acord', $x->query('//form[@data-follow-email]')->item(0)->textContent, 'the consent text is with the form');
+    assert_same(0, $x->query('//*[@data-follow-email-soon]')->length, 'alerts are on: no "în curând"');
+});
+
 stop_fixture_server($srv, $main);
 
 // ---- The history file is missing ----
@@ -459,6 +504,19 @@ run_suite('/istoric/ with no history file: the message, no failure; the list wor
     [$sl, $bl] = http_page($srv['base'], '/?judet%5B%5D=cluj');
     assert_same(200, $sl, 'the list');
     assert_same(1, xp($bl)->query('//*[@data-hist-panel]')->length, 'the panel stays (it loads on demand)');
+});
+stop_fixture_server($srv, $main);
+
+// ---- The email alerts are off ----
+putenv('ALERTS_DIR=' . $tmp . '/no-alerts');
+build_fixture_db($main);
+$srv = start_fixture_server($main);
+run_suite('the follow block with the email alerts off: "Email: în curând", no yellow box, no form', function () use ($srv) {
+    [, $b] = http_page($srv['base'], '/alerte/nou/?judet%5B%5D=cluj');
+    $x = xp($b);
+    assert_same('Email: în curând', trim($x->query('//*[@data-follow-email-soon]')->item(0)->textContent), 'the text, in the row');
+    assert_same(0, $x->query('//form[@data-follow-email]')->length, 'no form');
+    assert_not_contains('nu sunt disponibile încă', $b, 'no box');
 });
 stop_fixture_server($srv, $main);
 

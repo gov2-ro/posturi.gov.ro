@@ -2,6 +2,22 @@
 
 ## 2026
 
+### 2026-12-09 — ALERT-BUILDER-V4: wide screens, county tiles, compact follow block (Sonnet, from the Opus brief)
+
+**Done**
+- `pages/alerts_builder.php`: from `xl` the page has no maximum width. `#ab-rest` is a CSS grid of two columns (follow block across both; Statistici left; Active acum and Anunțuri închise right). From `wide` (1800 px, new screen in `tailwind.config.js`) it has three columns. The filter column is `sticky top-0 max-h-screen overflow-y-auto` from `xl`. The HTML order is unchanged.
+- `partials/county_tiles_check.php`: „Județ” is the home tile map with one real checkbox over each tile (`judet[]`, slug). A ticked tile is filled with `gov`. „Toate județele” is a link (and an HTMX swap) to the same search without counties. A selected value with no tile stays as a hidden input. Local CSS `.pg-tiles` / `.pg-tile` in `assets/app.css`; no DS change.
+- `partials/follow_block.php`: one row of Salvează, RSS, Atom, Calendar (a `<details>` menu with Google, Apple/Outlook and the .ics link), Email (inline form, consent text under it) and „Cum să mă abonez?” (closed; the help and the three notes). With the alerts off: „Email: în curând” in the row, no yellow box. `static/searches.js` shows one word („Salvează”) on a button with `data-short`.
+- Specs changed because of the layout (behaviour kept): `alert_builder.spec.js` 66 and `feeds.spec.js` 256 open the calendar menu before they look at the Google and Apple links. `alert_builder.spec.js` 157 expects `judet[0]=cluj`, `judet[1]=bacau` in the RSS link: the tiles follow the map order, not the alphabet (the search key is still sorted).
+- New: `alert_builder_v4.spec.js`; new PHP suites in `alert_builder_test.php`.
+
+**Measured** (the layout, Cluj + Bacău, full data)
+- 1280 px: Statistici x 376, Active acum x 832, closed below it. 1920 px: three columns at x 376, 893, 1411. 2560 px: no overflow; the chart stops at 512 px.
+
+**Decided**
+- The chart text is capped by the size of the chart (`max-w-lg`, 512 px: at most 1.35 times the base size), not drawn again for each width. Cost of the alternative: a script, or a second SVG.
+- The tiles keep the map order in the DOM (Tab follows the map), so the address bar can show `cluj` before `bacau`. Cost of the alphabetical order: the Tab order would jump across the map.
+
 ### 2026-12-09 — Specs of the masthead count after version 3 (Sonnet)
 
 **Done**

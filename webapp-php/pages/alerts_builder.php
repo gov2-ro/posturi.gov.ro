@@ -77,7 +77,7 @@ $chips_clear_href = '/alerte/nou/';
 if ($frag === '') require __DIR__ . '/../inc/header.php';
 if ($frag === ''):
 ?>
-<div class="w-full max-w-screen-xl px-4 sm:px-6 py-6" data-alert-builder hx-history="false">
+<div class="w-full max-w-screen-xl xl:max-w-none px-4 sm:px-6 py-6" data-alert-builder hx-history="false">
   <h1 class="g2-heading-page">Construiește o căutare</h1>
 <?php endif; // full page ?>
 
@@ -127,27 +127,24 @@ if ($frag === ''):
 <?php endif; ?>
       </div>
 
-      <div id="ab-rest" class="order-4 flex min-w-0 flex-col gap-8 lg:col-start-2 lg:row-start-3" data-ab-result>
+      <div id="ab-rest" class="order-4 flex min-w-0 flex-col gap-8 lg:col-start-2 lg:row-start-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8 wide:grid-cols-3" data-ab-result>
 <?php if ($query_error !== null): ?>
 <?php elseif ($submitted && $key === ''): ?>
-        <?= al_notice('note', 'Alege cel puțin un filtru.') ?>
+        <div class="xl:col-span-full"><?= al_notice('note', 'Alege cel puțin un filtru.') ?></div>
 <?php elseif ($key === ''): ?>
-        <p data-ab-empty>Alege un filtru sau un exemplu de mai sus.</p>
+        <p data-ab-empty class="xl:col-span-full">Alege un filtru sau un exemplu de mai sus.</p>
 <?php else: ?>
 
-        <div data-ab-follow>
+        <div data-ab-follow class="xl:col-span-full">
 <?php $follow_here = true; $follow_params = $params; $follow_email = al_enabled(); require __DIR__ . '/../partials/follow_block.php'; ?>
-<?php if (!al_enabled()): ?>
-          <?= al_notice('note', 'Alertele pe email nu sunt disponibile încă. Încearcă mai târziu.') ?>
-<?php endif; ?>
         </div>
 
-        <section aria-labelledby="ab-stat-h" data-ab-stats>
+        <section aria-labelledby="ab-stat-h" class="min-w-0 xl:col-start-1 xl:row-start-2" data-ab-stats>
           <h2 id="ab-stat-h" class="g2-heading-section">Statistici</h2>
 <?php require __DIR__ . '/../partials/history_stats.php'; ?>
         </section>
 
-        <section aria-labelledby="ab-act-h" data-ab-active-list>
+        <section aria-labelledby="ab-act-h" class="min-w-0 xl:col-start-2 xl:row-start-2" data-ab-active-list>
           <h2 id="ab-act-h" class="g2-heading-section">Active acum</h2>
 <?php if ($active_rows): ?>
           <ul class="mt-2 text-sm" data-ab-rows="active">
@@ -164,7 +161,7 @@ if ($frag === ''):
 <?php endif; ?>
         </section>
 
-        <section aria-labelledby="ab-past-h" data-ab-past-list>
+        <section aria-labelledby="ab-past-h" class="min-w-0 xl:col-start-2 xl:row-start-3 wide:col-start-3 wide:row-start-2" data-ab-past-list>
           <h2 id="ab-past-h" class="g2-heading-section">Anunțuri închise</h2>
 <?php if (!$past['available']): ?>
           <p class="mt-2 text-sm">Anunțurile închise nu sunt disponibile acum.</p>
@@ -194,7 +191,7 @@ if ($frag === ''):
     </div>
 
 <?php if ($frag !== 'ab-result'): ?>
-    <aside id="ab-filters" aria-labelledby="ab-filters-h" class="order-3 min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-2">
+    <aside id="ab-filters" aria-labelledby="ab-filters-h" class="order-3 min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-2 xl:sticky xl:top-0 xl:max-h-screen xl:self-start xl:overflow-y-auto">
       <h2 id="ab-filters-h" class="g2-heading-section">Filtre</h2>
       <form method="get" action="/alerte/nou/" class="mt-3" data-ab-form
             hx-get="/alerte/nou/" hx-target="#ab-result" hx-swap="outerHTML" hx-push-url="true"
@@ -221,6 +218,11 @@ foreach (ab_extra_params() as $_xp): foreach ((array)($params[$_xp] ?? []) as $_
 ?>
     <details class="border-b border-line py-2" data-ab-group="<?= e($param) ?>"<?= $sel ? ' open' : '' ?>>
       <summary class="cursor-pointer py-1 text-sm font-semibold text-ink"><?= e($g['label']) ?><?= $sel ? ' <span class="font-mono text-gov">(' . count($sel) . ')</span>' : '' ?></summary>
+<?php if ($param === 'judet'):
+    $_rest = array_diff_key($params, ['judet' => 1]);
+    $clear_href = '/alerte/nou/' . ($_rest ? '?' . search_key($_rest) : '');
+    require __DIR__ . '/../partials/county_tiles_check.php';
+else: ?>
       <div class="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-1">
 <?php foreach ($opts as $o): ?>
         <label class="flex min-h-[2rem] items-center gap-2 py-1 text-sm text-ink">
@@ -229,6 +231,7 @@ foreach (ab_extra_params() as $_xp): foreach ((array)($params[$_xp] ?? []) as $_
         </label>
 <?php endforeach; ?>
       </div>
+<?php endif; ?>
     </details>
 <?php
     elseif ($g['kind'] === 'pick'):

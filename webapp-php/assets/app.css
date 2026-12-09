@@ -585,6 +585,17 @@
     outline: 2px solid rgb(var(--c-ink));
     outline-offset: 1px;
   }
+  /* ALERT-BUILDER-V4: the same map as a selector. One checkbox over each tile (opacity 0, so that a click and Space reach it);
+     a ticked tile is filled with `gov`; the focus ring is the outline of the tile. Local; the DS has no such component. */
+  .pg-tiles { @apply grid max-w-sm gap-[3px]; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .pg-tile {
+    @apply relative flex aspect-square min-w-0 cursor-pointer items-center justify-center rounded border border-line bg-surface
+           text-[11px] font-semibold leading-none text-ink;
+  }
+  .pg-tile input { @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0; }
+  .pg-tile:hover { @apply border-ink; }
+  .pg-tile:has(input:checked) { @apply border-gov bg-gov text-on-gov; }
+  .pg-tile:has(input:focus-visible) { outline: 2px solid rgb(var(--c-focus)); outline-offset: 1px; z-index: 1; }
   /* Legend swatches use the same steps. */
   .pg-map-swatch { @apply block h-3.5 w-3.5 rounded border border-line; background-color: rgb(var(--c-surface)); }
   .pg-map-swatch[data-step="0"] { background-image: linear-gradient(rgb(var(--c-gov) / 0.12), rgb(var(--c-gov) / 0.12)); }

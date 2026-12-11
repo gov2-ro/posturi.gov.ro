@@ -146,6 +146,7 @@ def test_a_symlinked_downloads_folder_is_counted_and_copied(env):
     assert run(env).returncode == 0
     log = Path(env["STUB_LOG"]).read_text()
     assert "find -H anunturi downloads" in log
+    assert "! -name .DS_Store" in log      # rsync excludes it, so the count must too
     [rsync_line] = [line for line in log.splitlines() if line.startswith("rsync ")]
     assert rsync_line.split()[1] == "-azk"
 

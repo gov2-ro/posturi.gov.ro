@@ -115,7 +115,7 @@ echo "dump: $dump_bytes bytes, gzip intact, jobs_jobposting present"
 
 # -- 2. The archive the database cannot rebuild ---------------------------------------
 STEP="counting files on the VPS"
-remote_files="$(ssh -o BatchMode=yes "$VPS" "cd '$VPS_DIR/data' && find -H anunturi downloads -type f ! -name anunturi.csv ! -name '*.tmp' ! -name '.tmp-*' | wc -l" | tr -d ' ')"
+remote_files="$(ssh -o BatchMode=yes "$VPS" "cd '$VPS_DIR/data' && find -H anunturi downloads -type f ! -name anunturi.csv ! -name '*.tmp' ! -name '.tmp-*' ! -name .DS_Store | wc -l" | tr -d ' ')"
 
 STEP="rsync"
 link_dest=()

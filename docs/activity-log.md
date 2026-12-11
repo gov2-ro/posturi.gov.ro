@@ -2,6 +2,20 @@
 
 ## 2026
 
+### 2026-12-11 — data/downloads moved to the Hetzner volume (Sonnet, from the hub brief)
+
+**Done**
+- `ops/pull-backup.sh` follows a symlinked `data/downloads` (`find -H`, `rsync -k`); two tests.
+- Mac snapshot 2026-12-11T2148Z: exit 0, 42,441 files on both sides, 16,927 in `data/downloads`.
+- Copied 16,927 files (3.5 GB) in 35 s. Under `flock .pipeline.lock`: second rsync, checksum diff empty, `data/downloads` renamed to `data/downloads.old`, symlink made. `.gitignore` already covers both.
+
+**Hard**
+- The first Mac run failed: the VPS count included `anunturi/.DS_Store`, which rsync excludes, so the count was always 1 too high. The script had never completed a run. Fixed in `e60f41b`: the count skips `.DS_Store`.
+- Measured: plain `rsync -az` skips a symlinked `downloads` without an error; plain `find` counts 0 files behind it.
+
+**Decided**
+- Keep `data/downloads.old` until the next pipeline run (13:15 on 2026-12-12) is checked. Cost: 3.5 GB stays on `/` for 13 hours; benefit: instant rollback.
+
 ### 2026-12-10 — „Telemuncă” example; a search with no result opens the builder (Opus)
 
 **Done:** „Telemuncă” is the first ready-made search on the home page and in the examples of the builder, also with (0). A list search that opens with 0 results redirects (302, no-store) to `/alerte/nou/` with the same filters; the builder says to follow the search. On `/salvate/` the link to the builder is a button, „Abonează-te la o căutare, adaugă o alertă”.

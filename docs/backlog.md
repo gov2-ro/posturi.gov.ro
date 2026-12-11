@@ -402,3 +402,4 @@ Context: `/` on the VPS was 90% full. Already done 2026-11-16: `data/posturi.pre
 - [ ] **Set a retention rule for `data/downloads`** (for example a nightly job that moves files older than 60 days to the volume), so the folder stops growing at ~240 MB per week.
 - [ ] **`.venv` is 446 MB and `data/anunturi` 352 MB** — check `anunturi.csv` (123 MB, rewritten each run) for rotation.
 - [ ] data/downloads is 3.0 GB and grows about 1 GB per month (brief: docs/briefs/2026-11-20-celi-downloads-retention.md)
+- [ ] Move `data/downloads` (3.5 GB) from `/` to the Hetzner volume; the owner agreed to the move on 2026-12-11 (brief: docs/briefs/2026-12-11-celi-downloads-move.md)

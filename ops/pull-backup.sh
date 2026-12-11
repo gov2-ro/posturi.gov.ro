@@ -115,7 +115,7 @@ echo "dump: $dump_bytes bytes, gzip intact, jobs_jobposting present"
 
 # -- 2. The archive the database cannot rebuild ---------------------------------------
 STEP="counting files on the VPS"
-remote_files="$(ssh -o BatchMode=yes "$VPS" "cd '$VPS_DIR/data' && find anunturi downloads -type f ! -name anunturi.csv ! -name '*.tmp' ! -name '.tmp-*' | wc -l" | tr -d ' ')"
+remote_files="$(ssh -o BatchMode=yes "$VPS" "cd '$VPS_DIR/data' && find -H anunturi downloads -type f ! -name anunturi.csv ! -name '*.tmp' ! -name '.tmp-*' | wc -l" | tr -d ' ')"
 
 STEP="rsync"
 link_dest=()
@@ -125,7 +125,10 @@ fi
 # Raw pages and sidecars, attachments, the run log, and posturi_gov_ro.csv, whose
 # `updates` column is change history nothing else holds. Everything else under data/
 # is rebuilt by the pipeline (anunturi.csv, calendar.csv, exports) or is in git.
-rsync -az ${link_dest[@]+"${link_dest[@]}"} \
+# -k (--copy-dirlinks): `data/downloads` can be a symlink to another volume. Without -k,
+# rsync copies the link itself and the `downloads/***` filter skips the folder. The file
+# count above uses `find -H` for the same reason.
+rsync -azk ${link_dest[@]+"${link_dest[@]}"} \
     --exclude='anunturi/anunturi.csv' --exclude='*.tmp' --exclude='.tmp-*' --exclude='.DS_Store' \
     --include='anunturi/***' --include='downloads/***' \
     --include='pipeline-runs.jsonl' --include='posturi_gov_ro.csv' \
@@ -134,7 +137,7 @@ rsync -az ${link_dest[@]+"${link_dest[@]}"} \
     "$VPS:$VPS_DIR/data/" "$PARTIAL/data/"
 
 STEP="checking the archive"
-local_files="$(cd "$PARTIAL/data" && find anunturi downloads -type f 2>/dev/null | wc -l | tr -d ' ')"
+local_files="$(cd "$PARTIAL/data" && find -H anunturi downloads -type f 2>/dev/null | wc -l | tr -d ' ')"
 echo "archive: $local_files files here, $remote_files on the VPS before the copy"
 if [ "$local_files" -lt "$remote_files" ]; then
     echo "ERROR: fewer files arrived than the VPS had." >&2

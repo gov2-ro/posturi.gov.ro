@@ -139,3 +139,30 @@ def test_an_unfinished_attempt_is_cleared(env):
 @pytest.mark.parametrize("keep", ["0", "x"])
 def test_a_bad_keep_is_a_settings_error(env, keep):
     assert run(env, POSTURI_BACKUP_KEEP=keep).returncode == 78
+
+
+def test_a_symlinked_downloads_folder_is_counted_and_copied(env):
+    """data/downloads can be a symlink to another volume: find needs -H, rsync needs -k."""
+    assert run(env).returncode == 0
+    log = Path(env["STUB_LOG"]).read_text()
+    assert "find -H anunturi downloads" in log
+    [rsync_line] = [line for line in log.splitlines() if line.startswith("rsync ")]
+    assert rsync_line.split()[1] == "-azk"
+
+
+def test_find_h_counts_files_behind_a_symlinked_folder(tmp_path):
+    """The reason for `find -H`: plain find counts zero files in a symlinked folder."""
+    real = tmp_path / "volume" / "downloads"
+    real.mkdir(parents=True)
+    (real / "a.pdf").write_text("x")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "downloads").symlink_to(real)
+
+    def count(flag):
+        out = subprocess.run(["find", *flag, "downloads", "-type", "f"], cwd=data,
+                             capture_output=True, text=True, check=True).stdout
+        return len(out.split())
+
+    assert count([]) == 0
+    assert count(["-H"]) == 1
